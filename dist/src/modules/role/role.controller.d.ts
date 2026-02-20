@@ -6,7 +6,7 @@ import { AssignPermissionsDto } from './dto/assign-permissions.dto';
 export declare class RoleController {
     private readonly roleService;
     constructor(roleService: RoleService);
-    create(dto: CreateRoleDto): Promise<{
+    create(dto: CreateRoleDto, user: any): Promise<{
         parentRole: {
             id: string;
             name: string;
@@ -101,7 +101,7 @@ export declare class RoleController {
         level: number;
         parentRoleId: string | null;
     }>;
-    update(id: string, dto: UpdateRoleDto): Promise<{
+    update(id: string, dto: UpdateRoleDto, user: any): Promise<{
         parentRole: {
             id: string;
             name: string;

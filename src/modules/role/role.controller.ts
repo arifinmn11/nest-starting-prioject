@@ -22,6 +22,7 @@ import { QueryRoleDto } from './dto/query-role.dto';
 import { AssignPermissionsDto } from './dto/assign-permissions.dto';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
+import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 
 @ApiTags('Roles')
 @Controller({ path: 'roles', version: '1' })
@@ -35,8 +36,8 @@ export class RoleController {
   @ApiOperation({ summary: 'Create a new role' })
   @ApiResponse({ status: 200, description: 'Role successfully created' })
   @ApiResponse({ status: 409, description: 'Role already exists' })
-  create(@Body() dto: CreateRoleDto) {
-    return this.roleService.create(dto);
+  create(@Body() dto: CreateRoleDto, @CurrentUser() user: any) {
+    return this.roleService.create(dto, user);
   }
 
   @Get()
@@ -61,8 +62,12 @@ export class RoleController {
   @ApiOperation({ summary: 'Update a role' })
   @ApiResponse({ status: 200, description: 'Role successfully updated' })
   @ApiResponse({ status: 404, description: 'Role not found' })
-  update(@Param('id') id: string, @Body() dto: UpdateRoleDto) {
-    return this.roleService.update(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateRoleDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.roleService.update(id, dto, user);
   }
 
   @Delete(':id')

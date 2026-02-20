@@ -19,7 +19,8 @@ let PermissionService = class PermissionService {
     constructor(prisma) {
         this.prisma = prisma;
     }
-    async create(dto) {
+    async create(dto, user) {
+        const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
         const existing = await this.prisma.permission.findFirst({
             where: {
                 OR: [
@@ -33,7 +34,11 @@ let PermissionService = class PermissionService {
             throw new exceptions_1.ConflictException('Permission already exists');
         }
         return this.prisma.permission.create({
-            data: dto,
+            data: {
+                ...dto,
+                createdBy: name,
+                updatedBy: name,
+            },
         });
     }
     async findAll(query) {
@@ -75,8 +80,9 @@ let PermissionService = class PermissionService {
         }
         return permission;
     }
-    async update(id, dto) {
+    async update(id, dto, user) {
         await this.findOne(id);
+        const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
         if (dto.name || dto.resource || dto.action) {
             const existing = await this.prisma.permission.findFirst({
                 where: {
@@ -96,7 +102,7 @@ let PermissionService = class PermissionService {
         }
         return this.prisma.permission.update({
             where: { id },
-            data: dto,
+            data: { ...dto, updatedBy: name },
         });
     }
     async remove(id) {

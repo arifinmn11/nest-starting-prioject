@@ -5,7 +5,7 @@ import { QueryPermissionDto } from './dto/query-permission.dto';
 export declare class PermissionService {
     private prisma;
     constructor(prisma: PrismaService);
-    create(dto: CreatePermissionDto): Promise<{
+    create(dto: CreatePermissionDto, user: any): Promise<{
         id: string;
         name: string;
         resource: string;
@@ -41,7 +41,7 @@ export declare class PermissionService {
         createdBy: string | null;
         updatedBy: string | null;
     }>;
-    update(id: string, dto: UpdatePermissionDto): Promise<{
+    update(id: string, dto: UpdatePermissionDto, user: any): Promise<{
         id: string;
         name: string;
         resource: string;

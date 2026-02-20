@@ -19,7 +19,7 @@ let RoleService = class RoleService {
     constructor(prisma) {
         this.prisma = prisma;
     }
-    async create(dto) {
+    async create(dto, user) {
         const existing = await this.prisma.role.findFirst({
             where: {
                 name: dto.name,
@@ -29,6 +29,7 @@ let RoleService = class RoleService {
         if (existing) {
             throw new exceptions_1.ConflictException('Role with this name already exists');
         }
+        const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ');
         if (dto.parentRoleId) {
             const parentRole = await this.prisma.role.findFirst({
                 where: { id: dto.parentRoleId, deletedAt: null },
@@ -107,8 +108,9 @@ let RoleService = class RoleService {
         }
         return role;
     }
-    async update(id, dto) {
+    async update(id, dto, user) {
         await this.findOne(id);
+        const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ');
         if (dto.name) {
             const existing = await this.prisma.role.findFirst({
                 where: {
@@ -134,7 +136,10 @@ let RoleService = class RoleService {
         }
         return this.prisma.role.update({
             where: { id },
-            data: dto,
+            data: {
+                ...dto,
+                updatedBy: fullName,
+            },
             include: {
                 parentRole: true,
             },

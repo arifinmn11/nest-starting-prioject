@@ -21,13 +21,14 @@ const update_permission_dto_1 = require("./dto/update-permission.dto");
 const query_permission_dto_1 = require("./dto/query-permission.dto");
 const permissions_guard_1 = require("../../common/guards/permissions.guard");
 const permissions_decorator_1 = require("../../common/decorators/permissions.decorator");
+const current_user_decorator_1 = require("../../common/decorators/current-user.decorator");
 let PermissionController = class PermissionController {
     permissionService;
     constructor(permissionService) {
         this.permissionService = permissionService;
     }
-    create(dto) {
-        return this.permissionService.create(dto);
+    create(dto, user) {
+        return this.permissionService.create(dto, user);
     }
     findAll(query) {
         return this.permissionService.findAll(query);
@@ -35,8 +36,8 @@ let PermissionController = class PermissionController {
     findOne(id) {
         return this.permissionService.findOne(id);
     }
-    update(id, dto) {
-        return this.permissionService.update(id, dto);
+    update(id, dto, user) {
+        return this.permissionService.update(id, dto, user);
     }
     remove(id) {
         return this.permissionService.remove(id);
@@ -50,8 +51,9 @@ __decorate([
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Permission successfully created' }),
     (0, swagger_1.ApiResponse)({ status: 409, description: 'Permission already exists' }),
     __param(0, (0, common_1.Body)()),
+    __param(1, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [create_permission_dto_1.CreatePermissionDto]),
+    __metadata("design:paramtypes", [create_permission_dto_1.CreatePermissionDto, Object]),
     __metadata("design:returntype", void 0)
 ], PermissionController.prototype, "create", null);
 __decorate([
@@ -83,8 +85,9 @@ __decorate([
     (0, swagger_1.ApiResponse)({ status: 404, description: 'Permission not found' }),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
+    __param(2, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, update_permission_dto_1.UpdatePermissionDto]),
+    __metadata("design:paramtypes", [String, update_permission_dto_1.UpdatePermissionDto, Object]),
     __metadata("design:returntype", void 0)
 ], PermissionController.prototype, "update", null);
 __decorate([

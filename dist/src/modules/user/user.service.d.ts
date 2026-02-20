@@ -6,57 +6,57 @@ import { AssignRolesDto } from './dto/assign-roles.dto';
 export declare class UserService {
     private prisma;
     constructor(prisma: PrismaService);
-    create(dto: CreateUserDto): Promise<{
+    create(dto: CreateUserDto, userCreated: any): Promise<{
         id: string;
+        email: string;
+        firstName: string | null;
+        lastName: string | null;
+        isActive: boolean;
         createdAt: Date;
         updatedAt: Date;
         deletedAt: Date | null;
         createdBy: string | null;
         updatedBy: string | null;
-        email: string;
-        firstName: string | null;
-        lastName: string | null;
-        isActive: boolean;
     }>;
     findAll(query: QueryUserDto): Promise<import("../../common/utils/pagination.util").PaginatedResult<{
         id: string;
+        email: string;
+        firstName: string | null;
+        lastName: string | null;
+        isActive: boolean;
         createdAt: Date;
         updatedAt: Date;
         _count: {
             roles: number;
             posts: number;
         };
-        email: string;
-        firstName: string | null;
-        lastName: string | null;
-        isActive: boolean;
     }>>;
     findOne(id: string): Promise<{
         id: string;
+        email: string;
+        firstName: string | null;
+        lastName: string | null;
+        isActive: boolean;
         createdAt: Date;
         updatedAt: Date;
         _count: {
             roles: number;
             posts: number;
         };
+    }>;
+    update(id: string, dto: UpdateUserDto, userUpdated: any): Promise<{
+        id: string;
         email: string;
         firstName: string | null;
         lastName: string | null;
         isActive: boolean;
-    }>;
-    update(id: string, dto: UpdateUserDto): Promise<{
-        id: string;
         createdAt: Date;
         updatedAt: Date;
-        email: string;
-        firstName: string | null;
-        lastName: string | null;
-        isActive: boolean;
     }>;
     remove(id: string): Promise<{
         id: string;
-        deletedAt: Date | null;
         email: string;
+        deletedAt: Date | null;
     }>;
     assignRoles(id: string, dto: AssignRolesDto): Promise<{
         userId: string;

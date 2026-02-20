@@ -21,6 +21,7 @@ import { UpdatePermissionDto } from './dto/update-permission.dto';
 import { QueryPermissionDto } from './dto/query-permission.dto';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
+import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 
 @ApiTags('Permissions')
 @Controller({ path: 'permissions', version: '1' })
@@ -34,8 +35,8 @@ export class PermissionController {
   @ApiOperation({ summary: 'Create a new permission' })
   @ApiResponse({ status: 200, description: 'Permission successfully created' })
   @ApiResponse({ status: 409, description: 'Permission already exists' })
-  create(@Body() dto: CreatePermissionDto) {
-    return this.permissionService.create(dto);
+  create(@Body() dto: CreatePermissionDto, @CurrentUser() user: any) {
+    return this.permissionService.create(dto, user);
   }
 
   @Get()
@@ -60,8 +61,12 @@ export class PermissionController {
   @ApiOperation({ summary: 'Update a permission' })
   @ApiResponse({ status: 200, description: 'Permission successfully updated' })
   @ApiResponse({ status: 404, description: 'Permission not found' })
-  update(@Param('id') id: string, @Body() dto: UpdatePermissionDto) {
-    return this.permissionService.update(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdatePermissionDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.permissionService.update(id, dto, user);
   }
 
   @Delete(':id')

@@ -10,8 +10,10 @@ import { PaginationUtil } from '../../common/utils/pagination.util';
 export class PermissionService {
   constructor(private prisma: PrismaService) {}
 
-  async create(dto: CreatePermissionDto) {
+  async create(dto: CreatePermissionDto, user: any) {
     // Check if permission already exists
+    const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
+
     const existing = await this.prisma.permission.findFirst({
       where: {
         OR: [
@@ -27,7 +29,11 @@ export class PermissionService {
     }
 
     return this.prisma.permission.create({
-      data: dto,
+      data: {
+        ...dto,
+        createdBy: name,
+        updatedBy: name,
+      },
     });
   }
 
@@ -80,8 +86,10 @@ export class PermissionService {
     return permission;
   }
 
-  async update(id: string, dto: UpdatePermissionDto) {
+  async update(id: string, dto: UpdatePermissionDto, user: any) {
     await this.findOne(id);
+
+    const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
 
     // Check for conflicts with other permissions
     if (dto.name || dto.resource || dto.action) {
@@ -99,13 +107,15 @@ export class PermissionService {
       });
 
       if (existing) {
-        throw new ConflictException('Permission with these values already exists');
+        throw new ConflictException(
+          'Permission with these values already exists',
+        );
       }
     }
 
     return this.prisma.permission.update({
       where: { id },
-      data: dto,
+      data: { ...dto, updatedBy: name },
     });
   }
 

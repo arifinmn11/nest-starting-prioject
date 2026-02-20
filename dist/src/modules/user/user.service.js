@@ -20,7 +20,8 @@ let UserService = class UserService {
     constructor(prisma) {
         this.prisma = prisma;
     }
-    async create(dto) {
+    async create(dto, userCreated) {
+        const fullName = `${dto.firstName} ${dto.lastName}`;
         const existing = await this.prisma.user.findUnique({
             where: { email: dto.email },
         });
@@ -32,6 +33,8 @@ let UserService = class UserService {
             data: {
                 ...dto,
                 password: hashedPassword,
+                createdBy: fullName,
+                updatedBy: fullName,
             },
         });
         const { password, ...result } = user;
@@ -103,8 +106,9 @@ let UserService = class UserService {
         }
         return user;
     }
-    async update(id, dto) {
+    async update(id, dto, userUpdated) {
         await this.findOne(id);
+        const fullName = `${userUpdated.firstName} ${userUpdated.lastName}`;
         if (dto.email) {
             const existing = await this.prisma.user.findFirst({
                 where: {
@@ -118,7 +122,10 @@ let UserService = class UserService {
         }
         const user = await this.prisma.user.update({
             where: { id },
-            data: dto,
+            data: {
+                ...dto,
+                updatedBy: fullName,
+            },
             select: {
                 id: true,
                 email: true,

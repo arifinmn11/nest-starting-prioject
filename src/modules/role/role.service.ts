@@ -15,7 +15,7 @@ import { PaginationUtil } from '../../common/utils/pagination.util';
 export class RoleService {
   constructor(private prisma: PrismaService) {}
 
-  async create(dto: CreateRoleDto) {
+  async create(dto: CreateRoleDto, user: any) {
     // Check if role already exists
     const existing = await this.prisma.role.findFirst({
       where: {
@@ -27,6 +27,8 @@ export class RoleService {
     if (existing) {
       throw new ConflictException('Role with this name already exists');
     }
+
+    const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ');
 
     // Validate parent role if provided
     if (dto.parentRoleId) {
@@ -123,8 +125,10 @@ export class RoleService {
     return role;
   }
 
-  async update(id: string, dto: UpdateRoleDto) {
+  async update(id: string, dto: UpdateRoleDto, user: any) {
     await this.findOne(id);
+
+    const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ');
 
     // Check for name conflicts
     if (dto.name) {
@@ -159,7 +163,10 @@ export class RoleService {
 
     return this.prisma.role.update({
       where: { id },
-      data: dto,
+      data: {
+        ...dto,
+        updatedBy: fullName,
+      },
       include: {
         parentRole: true,
       },

@@ -4,10 +4,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { QueryUserDto } from './dto/query-user.dto';
 import { AssignRolesDto } from './dto/assign-roles.dto';
-import {
-  ConflictException,
-  NotFoundException,
-} from '../../common/exceptions';
+import { ConflictException, NotFoundException } from '../../common/exceptions';
 import { PaginationUtil } from '../../common/utils/pagination.util';
 import { PasswordUtil } from '../../common/utils/password.util';
 
@@ -15,7 +12,8 @@ import { PasswordUtil } from '../../common/utils/password.util';
 export class UserService {
   constructor(private prisma: PrismaService) {}
 
-  async create(dto: CreateUserDto) {
+  async create(dto: CreateUserDto, userCreated: any) {
+    const fullName = `${dto.firstName} ${dto.lastName}`;
     // Check if user already exists
     const existing = await this.prisma.user.findUnique({
       where: { email: dto.email },
@@ -33,6 +31,8 @@ export class UserService {
       data: {
         ...dto,
         password: hashedPassword,
+        createdBy: fullName,
+        updatedBy: fullName,
       },
     });
 
@@ -116,8 +116,9 @@ export class UserService {
     return user;
   }
 
-  async update(id: string, dto: UpdateUserDto) {
+  async update(id: string, dto: UpdateUserDto, userUpdated: any) {
     await this.findOne(id);
+    const fullName = `${userUpdated.firstName} ${userUpdated.lastName}`;
 
     // Check for email conflicts
     if (dto.email) {
@@ -135,7 +136,10 @@ export class UserService {
 
     const user = await this.prisma.user.update({
       where: { id },
-      data: dto,
+      data: {
+        ...dto,
+        updatedBy: fullName,
+      },
       select: {
         id: true,
         email: true,

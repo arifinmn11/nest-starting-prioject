@@ -22,13 +22,14 @@ const query_user_dto_1 = require("./dto/query-user.dto");
 const assign_roles_dto_1 = require("./dto/assign-roles.dto");
 const permissions_guard_1 = require("../../common/guards/permissions.guard");
 const permissions_decorator_1 = require("../../common/decorators/permissions.decorator");
+const current_user_decorator_1 = require("../../common/decorators/current-user.decorator");
 let UserController = class UserController {
     userService;
     constructor(userService) {
         this.userService = userService;
     }
-    create(dto) {
-        return this.userService.create(dto);
+    create(dto, user) {
+        return this.userService.create(dto, user);
     }
     findAll(query) {
         return this.userService.findAll(query);
@@ -36,8 +37,8 @@ let UserController = class UserController {
     findOne(id) {
         return this.userService.findOne(id);
     }
-    update(id, dto) {
-        return this.userService.update(id, dto);
+    update(id, dto, user) {
+        return this.userService.update(id, dto, user);
     }
     remove(id) {
         return this.userService.remove(id);
@@ -57,8 +58,9 @@ __decorate([
     (0, swagger_1.ApiResponse)({ status: 200, description: 'User successfully created' }),
     (0, swagger_1.ApiResponse)({ status: 409, description: 'User already exists' }),
     __param(0, (0, common_1.Body)()),
+    __param(1, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [create_user_dto_1.CreateUserDto]),
+    __metadata("design:paramtypes", [create_user_dto_1.CreateUserDto, Object]),
     __metadata("design:returntype", void 0)
 ], UserController.prototype, "create", null);
 __decorate([
@@ -90,8 +92,9 @@ __decorate([
     (0, swagger_1.ApiResponse)({ status: 404, description: 'User not found' }),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
+    __param(2, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, update_user_dto_1.UpdateUserDto]),
+    __metadata("design:paramtypes", [String, update_user_dto_1.UpdateUserDto, Object]),
     __metadata("design:returntype", void 0)
 ], UserController.prototype, "update", null);
 __decorate([

@@ -22,13 +22,14 @@ const query_role_dto_1 = require("./dto/query-role.dto");
 const assign_permissions_dto_1 = require("./dto/assign-permissions.dto");
 const permissions_guard_1 = require("../../common/guards/permissions.guard");
 const permissions_decorator_1 = require("../../common/decorators/permissions.decorator");
+const current_user_decorator_1 = require("../../common/decorators/current-user.decorator");
 let RoleController = class RoleController {
     roleService;
     constructor(roleService) {
         this.roleService = roleService;
     }
-    create(dto) {
-        return this.roleService.create(dto);
+    create(dto, user) {
+        return this.roleService.create(dto, user);
     }
     findAll(query) {
         return this.roleService.findAll(query);
@@ -36,8 +37,8 @@ let RoleController = class RoleController {
     findOne(id) {
         return this.roleService.findOne(id);
     }
-    update(id, dto) {
-        return this.roleService.update(id, dto);
+    update(id, dto, user) {
+        return this.roleService.update(id, dto, user);
     }
     remove(id) {
         return this.roleService.remove(id);
@@ -57,8 +58,9 @@ __decorate([
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Role successfully created' }),
     (0, swagger_1.ApiResponse)({ status: 409, description: 'Role already exists' }),
     __param(0, (0, common_1.Body)()),
+    __param(1, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [create_role_dto_1.CreateRoleDto]),
+    __metadata("design:paramtypes", [create_role_dto_1.CreateRoleDto, Object]),
     __metadata("design:returntype", void 0)
 ], RoleController.prototype, "create", null);
 __decorate([
@@ -90,8 +92,9 @@ __decorate([
     (0, swagger_1.ApiResponse)({ status: 404, description: 'Role not found' }),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
+    __param(2, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, update_role_dto_1.UpdateRoleDto]),
+    __metadata("design:paramtypes", [String, update_role_dto_1.UpdateRoleDto, Object]),
     __metadata("design:returntype", void 0)
 ], RoleController.prototype, "update", null);
 __decorate([

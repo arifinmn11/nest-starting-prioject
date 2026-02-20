@@ -5,7 +5,7 @@ import { QueryPermissionDto } from './dto/query-permission.dto';
 export declare class PermissionController {
     private readonly permissionService;
     constructor(permissionService: PermissionService);
-    create(dto: CreatePermissionDto): Promise<{
+    create(dto: CreatePermissionDto, user: any): Promise<{
         id: string;
         name: string;
         resource: string;
@@ -41,7 +41,7 @@ export declare class PermissionController {
         createdBy: string | null;
         updatedBy: string | null;
     }>;
-    update(id: string, dto: UpdatePermissionDto): Promise<{
+    update(id: string, dto: UpdatePermissionDto, user: any): Promise<{
         id: string;
         name: string;
         resource: string;
