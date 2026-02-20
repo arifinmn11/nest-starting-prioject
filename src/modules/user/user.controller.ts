@@ -8,21 +8,37 @@ import {
   Delete,
   Query,
   UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
+  ApiOkResponse,
+  ApiCreatedResponse,
 } from '@nestjs/swagger';
+import { plainToInstance } from 'class-transformer';
 import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { QueryUserDto } from './dto/query-user.dto';
 import { AssignRolesDto } from './dto/assign-roles.dto';
+import {
+  UserResponseDto,
+  UserRolesResponseDto,
+  UserRoleRefResponseDto,
+} from './dto/user-response.dto';
+import {
+  PaginatedResponseDto,
+  PaginationMetaDto,
+} from '../../common/dto/pagination-response.dto';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
-import { CurrentUser } from 'src/common/decorators/current-user.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+
+const UserPaginatedDto = PaginatedResponseDto(UserResponseDto);
 
 @ApiTags('Users')
 @Controller({ path: 'users', version: '1' })
@@ -32,68 +48,154 @@ export class UserController {
   constructor(private readonly userService: UserService) {}
 
   @Post()
+  @HttpCode(HttpStatus.CREATED)
   @Permissions('users:create')
   @ApiOperation({ summary: 'Create a new user' })
-  @ApiResponse({ status: 200, description: 'User successfully created' })
+  @ApiCreatedResponse({
+    description: 'User successfully created',
+    type: UserResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Validation error' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden – insufficient permissions',
+  })
   @ApiResponse({ status: 409, description: 'User already exists' })
-  create(@Body() dto: CreateUserDto, @CurrentUser() user: any) {
-    return this.userService.create(dto, user);
+  async create(
+    @Body() dto: CreateUserDto,
+    @CurrentUser() user: any,
+  ): Promise<UserResponseDto> {
+    const result = await this.userService.create(dto, user);
+    return plainToInstance(UserResponseDto, result, {
+      excludeExtraneousValues: true,
+    });
   }
 
   @Get()
   @Permissions('users:read')
   @ApiOperation({ summary: 'Get all users with pagination' })
-  @ApiResponse({ status: 200, description: 'List of users' })
-  findAll(@Query() query: QueryUserDto) {
-    return this.userService.findAll(query);
+  @ApiOkResponse({
+    description: 'Paginated list of users',
+    type: UserPaginatedDto,
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden – insufficient permissions',
+  })
+  async findAll(@Query() query: QueryUserDto) {
+    const result = await this.userService.findAll(query);
+    return {
+      data: plainToInstance(UserResponseDto, result.data, {
+        excludeExtraneousValues: true,
+      }),
+      meta: result.meta satisfies PaginationMetaDto,
+    };
   }
 
   @Get(':id')
   @Permissions('users:read')
   @ApiOperation({ summary: 'Get a user by ID' })
-  @ApiResponse({ status: 200, description: 'User details' })
+  @ApiOkResponse({ description: 'User details', type: UserResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden – insufficient permissions',
+  })
   @ApiResponse({ status: 404, description: 'User not found' })
-  findOne(@Param('id') id: string) {
-    return this.userService.findOne(id);
+  async findOne(@Param('id') id: string): Promise<UserResponseDto> {
+    const user = await this.userService.findOne(id);
+    return plainToInstance(UserResponseDto, user, {
+      excludeExtraneousValues: true,
+    });
   }
 
   @Patch(':id')
   @Permissions('users:update')
   @ApiOperation({ summary: 'Update a user' })
-  @ApiResponse({ status: 200, description: 'User successfully updated' })
+  @ApiOkResponse({
+    description: 'User successfully updated',
+    type: UserResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Validation error' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden – insufficient permissions',
+  })
   @ApiResponse({ status: 404, description: 'User not found' })
-  update(
+  async update(
     @Param('id') id: string,
     @Body() dto: UpdateUserDto,
     @CurrentUser() user: any,
-  ) {
-    return this.userService.update(id, dto, user);
+  ): Promise<UserResponseDto> {
+    const result = await this.userService.update(id, dto, user);
+    return plainToInstance(UserResponseDto, result, {
+      excludeExtraneousValues: true,
+    });
   }
 
   @Delete(':id')
   @Permissions('users:delete')
   @ApiOperation({ summary: 'Soft delete a user' })
-  @ApiResponse({ status: 200, description: 'User successfully deleted' })
+  @ApiOkResponse({ description: 'User successfully deleted' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden – insufficient permissions',
+  })
   @ApiResponse({ status: 404, description: 'User not found' })
-  remove(@Param('id') id: string) {
-    return this.userService.remove(id);
+  async remove(@Param('id') id: string): Promise<void> {
+    await this.userService.remove(id);
   }
 
   @Post(':id/roles')
   @Permissions('users:update')
   @ApiOperation({ summary: 'Assign roles to a user' })
-  @ApiResponse({ status: 200, description: 'Roles successfully assigned' })
+  @ApiOkResponse({
+    description: 'Roles successfully assigned',
+    type: UserRolesResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden – insufficient permissions',
+  })
   @ApiResponse({ status: 404, description: 'User or role not found' })
-  assignRoles(@Param('id') id: string, @Body() dto: AssignRolesDto) {
-    return this.userService.assignRoles(id, dto);
+  async assignRoles(
+    @Param('id') id: string,
+    @Body() dto: AssignRolesDto,
+  ): Promise<UserRolesResponseDto> {
+    const result = await this.userService.assignRoles(id, dto);
+    return {
+      userId: result.userId,
+      roles: plainToInstance(UserRoleRefResponseDto, result.roles, {
+        excludeExtraneousValues: true,
+      }),
+    };
   }
 
   @Get(':id/roles')
   @Permissions('users:read')
   @ApiOperation({ summary: 'Get all roles for a user' })
-  @ApiResponse({ status: 200, description: 'List of roles' })
+  @ApiOkResponse({
+    description: 'List of roles for the user',
+    type: UserRolesResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden – insufficient permissions',
+  })
   @ApiResponse({ status: 404, description: 'User not found' })
-  getRoles(@Param('id') id: string) {
-    return this.userService.getRoles(id);
+  async getRoles(@Param('id') id: string): Promise<UserRolesResponseDto> {
+    const result = await this.userService.getRoles(id);
+    return {
+      userId: result.userId,
+      roles: plainToInstance(UserRoleRefResponseDto, result.roles, {
+        excludeExtraneousValues: true,
+      }),
+    };
   }
 }

@@ -1,9 +1,32 @@
-import { Controller, Post, Body, UseGuards, Get } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  Controller,
+  Post,
+  Body,
+  UseGuards,
+  Get,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiCreatedResponse,
+} from '@nestjs/swagger';
+import { plainToInstance } from 'class-transformer';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
+import {
+  AuthTokenResponseDto,
+  AuthUserResponseDto,
+  RefreshTokenResponseDto,
+  LogoutResponseDto,
+  MeResponseDto,
+} from './dto/auth-response.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -15,46 +38,88 @@ export class AuthController {
 
   @Public()
   @Post('register')
+  @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Register a new user' })
-  @ApiResponse({ status: 200, description: 'User successfully registered' })
+  @ApiCreatedResponse({
+    description: 'User successfully registered',
+    type: AuthTokenResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 409, description: 'User already exists' })
-  async register(@Body() dto: RegisterDto) {
-    return this.authService.register(dto);
+  async register(@Body() dto: RegisterDto): Promise<AuthTokenResponseDto> {
+    const result = await this.authService.register(dto);
+    return {
+      user: plainToInstance(AuthUserResponseDto, result.user, {
+        excludeExtraneousValues: true,
+      }),
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+    };
   }
 
   @Public()
   @Post('login')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login user' })
-  @ApiResponse({ status: 200, description: 'User successfully logged in' })
+  @ApiOkResponse({
+    description: 'User successfully logged in',
+    type: AuthTokenResponseDto,
+  })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
-  async login(@Body() dto: LoginDto) {
-    return this.authService.login(dto);
+  async login(@Body() dto: LoginDto): Promise<AuthTokenResponseDto> {
+    const result = await this.authService.login(dto);
+    return {
+      user: plainToInstance(AuthUserResponseDto, result.user, {
+        excludeExtraneousValues: true,
+      }),
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+    };
   }
 
   @Post('logout')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Logout user' })
-  @ApiResponse({ status: 200, description: 'User successfully logged out' })
-  async logout(@CurrentUser() user: any, @Body() dto: RefreshTokenDto) {
+  @ApiOkResponse({
+    description: 'User successfully logged out',
+    type: LogoutResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async logout(
+    @CurrentUser() user: any,
+    @Body() dto: RefreshTokenDto,
+  ): Promise<LogoutResponseDto> {
     return this.authService.logout(user.id, dto.refreshToken);
   }
 
   @Public()
   @Post('refresh')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token' })
-  @ApiResponse({ status: 200, description: 'Token successfully refreshed' })
-  @ApiResponse({ status: 401, description: 'Invalid refresh token' })
-  async refresh(@Body() dto: RefreshTokenDto) {
+  @ApiOkResponse({
+    description: 'Token successfully refreshed',
+    type: RefreshTokenResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Invalid or expired refresh token' })
+  async refresh(
+    @Body() dto: RefreshTokenDto,
+  ): Promise<RefreshTokenResponseDto> {
     return this.authService.refresh(dto.refreshToken);
   }
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get current user' })
-  @ApiResponse({ status: 200, description: 'Current user info' })
-  async getMe(@CurrentUser() user: any) {
-    return { user };
+  @ApiOperation({ summary: 'Get current authenticated user' })
+  @ApiOkResponse({ description: 'Current user info', type: MeResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getMe(@CurrentUser() user: any): Promise<MeResponseDto> {
+    return {
+      user: plainToInstance(AuthUserResponseDto, user, {
+        excludeExtraneousValues: true,
+      }),
+    };
   }
 }
