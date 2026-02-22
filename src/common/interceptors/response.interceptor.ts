@@ -11,17 +11,14 @@ export interface Response<T> {
   success: boolean;
   message: string;
   data: T;
-  meta?: {
-    total?: number;
-    page?: number;
-    limit?: number;
-    totalPages?: number;
-  };
 }
 
 @Injectable()
 export class ResponseInterceptor<T> implements NestInterceptor<T, Response<T>> {
-  intercept(context: ExecutionContext, next: CallHandler): Observable<Response<T>> {
+  intercept(
+    context: ExecutionContext,
+    next: CallHandler,
+  ): Observable<Response<T>> {
     return next.handle().pipe(
       map((data) => {
         // If response already has success property, return as is
@@ -29,13 +26,20 @@ export class ResponseInterceptor<T> implements NestInterceptor<T, Response<T>> {
           return data;
         }
 
-        // Check if data has meta (pagination)
-        if (data && typeof data === 'object' && 'data' in data && 'meta' in data) {
+        // Check if data has meta (pagination) — wrap both inside data
+        if (
+          data &&
+          typeof data === 'object' &&
+          'data' in data &&
+          'meta' in data
+        ) {
           return {
             success: true,
             message: 'Success',
-            data: data.data,
-            meta: data.meta,
+            data: {
+              data: data.data,
+              meta: data.meta,
+            },
           };
         }
 
