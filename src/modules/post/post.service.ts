@@ -6,12 +6,31 @@ import { QueryPostDto } from './dto/query-post.dto';
 import { NotFoundException } from '../../common/exceptions';
 import { PaginationUtil } from '../../common/utils/pagination.util';
 
+// ─── Reusable Prisma fragments ─────────────────────────────────────────────────
+
+const AUTHOR_SELECT = {
+  select: {
+    id: true,
+    email: true,
+    firstName: true,
+    lastName: true,
+  },
+} as const;
+
+// ─── Helper ────────────────────────────────────────────────────────────────────
+
+function getFullName(user: { firstName?: string; lastName?: string }): string {
+  return [user.firstName, user.lastName].filter(Boolean).join(' ');
+}
+
+// ─── Service ───────────────────────────────────────────────────────────────────
+
 @Injectable()
 export class PostService {
   constructor(private prisma: PrismaService) {}
 
   async create(dto: CreatePostDto, user: any) {
-    const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
+    const name = getFullName(user);
 
     return this.prisma.post.create({
       data: {
@@ -20,16 +39,7 @@ export class PostService {
         createdBy: name,
         updatedBy: name,
       },
-      include: {
-        author: {
-          select: {
-            id: true,
-            email: true,
-            firstName: true,
-            lastName: true,
-          },
-        },
-      },
+      include: { author: AUTHOR_SELECT },
     });
   }
 
@@ -43,6 +53,7 @@ export class PostService {
       sortBy,
       sortOrder = 'desc',
     } = query;
+
     const { skip, take } = PaginationUtil.getSkipTake(page, limit);
     const orderBy = PaginationUtil.buildOrderBy(
       sortBy,
@@ -51,9 +62,7 @@ export class PostService {
       'createdAt',
     );
 
-    const where: any = {
-      deletedAt: null,
-    };
+    const where: any = { deletedAt: null };
 
     if (search) {
       where.OR = [
@@ -75,16 +84,7 @@ export class PostService {
         where,
         skip,
         take,
-        include: {
-          author: {
-            select: {
-              id: true,
-              email: true,
-              firstName: true,
-              lastName: true,
-            },
-          },
-        },
+        include: { author: AUTHOR_SELECT },
         orderBy,
       }),
       this.prisma.post.count({ where }),
@@ -96,16 +96,7 @@ export class PostService {
   async findOne(id: string) {
     const post = await this.prisma.post.findFirst({
       where: { id, deletedAt: null },
-      include: {
-        author: {
-          select: {
-            id: true,
-            email: true,
-            firstName: true,
-            lastName: true,
-          },
-        },
-      },
+      include: { author: AUTHOR_SELECT },
     });
 
     if (!post) {
@@ -118,56 +109,29 @@ export class PostService {
   async update(id: string, dto: UpdatePostDto, user: any) {
     await this.findOne(id);
 
-    const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
-
     return this.prisma.post.update({
       where: { id },
-      data: {
-        ...dto,
-        updatedBy: name,
-      },
-      include: {
-        author: {
-          select: {
-            id: true,
-            email: true,
-            firstName: true,
-            lastName: true,
-          },
-        },
-      },
+      data: { ...dto, updatedBy: getFullName(user) },
+      include: { author: AUTHOR_SELECT },
     });
   }
 
   async remove(id: string, user: any) {
     await this.findOne(id);
 
-    const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
-
     return this.prisma.post.update({
       where: { id },
-      data: { deletedAt: new Date(), updatedBy: name },
+      data: { deletedAt: new Date(), updatedBy: getFullName(user) },
     });
   }
 
   async togglePublish(id: string, user: any) {
     const post = await this.findOne(id);
 
-    const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
-
     return this.prisma.post.update({
       where: { id },
-      data: { published: !post.published, updatedBy: name },
-      include: {
-        author: {
-          select: {
-            id: true,
-            email: true,
-            firstName: true,
-            lastName: true,
-          },
-        },
-      },
+      data: { published: !post.published, updatedBy: getFullName(user) },
+      include: { author: AUTHOR_SELECT },
     });
   }
 }

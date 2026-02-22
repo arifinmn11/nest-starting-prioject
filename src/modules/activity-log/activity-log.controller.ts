@@ -1,4 +1,12 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Query,
+  UseGuards,
+  UseInterceptors,
+  ClassSerializerInterceptor,
+} from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -17,13 +25,25 @@ import {
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 
+// ─── Helper ────────────────────────────────────────────────────────────────────
+
+function toLog(data: any): ActivityLogResponseDto {
+  return plainToInstance(ActivityLogResponseDto, data, {
+    excludeExtraneousValues: true,
+  });
+}
+
+// ─── Controller ────────────────────────────────────────────────────────────────
+
 @ApiTags('Activity Logs')
 @Controller({ path: 'activity-logs', version: '1' })
 @UseGuards(PermissionsGuard)
+@UseInterceptors(ClassSerializerInterceptor)
 @ApiBearerAuth()
 export class ActivityLogController {
   constructor(private readonly activityLogService: ActivityLogService) {}
 
+  // ── GET / ─────────────────────────────────────────────────────────────────
   @Get()
   @Permissions('activity-logs:read')
   @ApiOperation({
@@ -39,15 +59,14 @@ export class ActivityLogController {
     description: 'Forbidden – insufficient permissions',
   })
   async findAll(@Query() query: QueryActivityLogDto) {
-    const result = await this.activityLogService.findAll(query);
+    const { data, meta } = await this.activityLogService.findAll(query);
     return {
-      data: plainToInstance(ActivityLogResponseDto, result.data, {
-        excludeExtraneousValues: true,
-      }),
-      meta: result.meta satisfies PaginationMetaDto,
+      data: data.map(toLog),
+      meta: meta satisfies PaginationMetaDto,
     };
   }
 
+  // ── GET /:id ──────────────────────────────────────────────────────────────
   @Get(':id')
   @Permissions('activity-logs:read')
   @ApiOperation({ summary: 'Get an activity log by ID' })
@@ -59,9 +78,6 @@ export class ActivityLogController {
   })
   @ApiResponse({ status: 404, description: 'Activity log not found' })
   async findOne(@Param('id') id: string): Promise<ActivityLogResponseDto> {
-    const log = await this.activityLogService.findOne(id);
-    return plainToInstance(ActivityLogResponseDto, log, {
-      excludeExtraneousValues: true,
-    });
+    return toLog(await this.activityLogService.findOne(id));
   }
 }

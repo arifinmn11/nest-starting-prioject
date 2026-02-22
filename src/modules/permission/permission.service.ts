@@ -6,14 +6,19 @@ import { QueryPermissionDto } from './dto/query-permission.dto';
 import { ConflictException, NotFoundException } from '../../common/exceptions';
 import { PaginationUtil } from '../../common/utils/pagination.util';
 
+// ─── Helper ────────────────────────────────────────────────────────────────────
+
+function getFullName(user: { firstName?: string; lastName?: string }): string {
+  return [user.firstName, user.lastName].filter(Boolean).join(' ');
+}
+
+// ─── Service ───────────────────────────────────────────────────────────────────
+
 @Injectable()
 export class PermissionService {
   constructor(private prisma: PrismaService) {}
 
   async create(dto: CreatePermissionDto, user: any) {
-    // Check if permission already exists
-    const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
-
     const existing = await this.prisma.permission.findFirst({
       where: {
         OR: [
@@ -28,12 +33,9 @@ export class PermissionService {
       throw new ConflictException('Permission already exists');
     }
 
+    const name = getFullName(user);
     return this.prisma.permission.create({
-      data: {
-        ...dto,
-        createdBy: name,
-        updatedBy: name,
-      },
+      data: { ...dto, createdBy: name, updatedBy: name },
     });
   }
 
@@ -47,6 +49,7 @@ export class PermissionService {
       sortBy,
       sortOrder = 'desc',
     } = query;
+
     const { skip, take } = PaginationUtil.getSkipTake(page, limit);
     const orderBy = PaginationUtil.buildOrderBy(
       sortBy,
@@ -55,17 +58,10 @@ export class PermissionService {
       'createdAt',
     );
 
-    const where: any = {
-      deletedAt: null,
-    };
+    const where: any = { deletedAt: null };
 
-    if (resource) {
-      where.resource = resource;
-    }
-
-    if (action) {
-      where.action = action;
-    }
+    if (resource) where.resource = resource;
+    if (action) where.action = action;
 
     if (search) {
       where.OR = [
@@ -76,12 +72,7 @@ export class PermissionService {
     }
 
     const [data, total] = await Promise.all([
-      this.prisma.permission.findMany({
-        where,
-        skip,
-        take,
-        orderBy,
-      }),
+      this.prisma.permission.findMany({ where, skip, take, orderBy }),
       this.prisma.permission.count({ where }),
     ]);
 
@@ -103,21 +94,16 @@ export class PermissionService {
   async update(id: string, dto: UpdatePermissionDto, user: any) {
     await this.findOne(id);
 
-    const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
-
-    // Check for conflicts with other permissions
     if (dto.name || dto.resource || dto.action) {
+      const conflictClauses = [
+        dto.name ? { name: dto.name } : null,
+        dto.resource && dto.action
+          ? { resource: dto.resource, action: dto.action }
+          : null,
+      ].filter(Boolean) as object[];
+
       const existing = await this.prisma.permission.findFirst({
-        where: {
-          id: { not: id },
-          OR: [
-            dto.name ? { name: dto.name } : {},
-            dto.resource && dto.action
-              ? { resource: dto.resource, action: dto.action }
-              : {},
-          ].filter((obj) => Object.keys(obj).length > 0),
-          deletedAt: null,
-        },
+        where: { id: { not: id }, OR: conflictClauses, deletedAt: null },
       });
 
       if (existing) {
@@ -129,7 +115,7 @@ export class PermissionService {
 
     return this.prisma.permission.update({
       where: { id },
-      data: { ...dto, updatedBy: name },
+      data: { ...dto, updatedBy: getFullName(user) },
     });
   }
 

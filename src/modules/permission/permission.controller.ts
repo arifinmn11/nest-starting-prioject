@@ -8,6 +8,8 @@ import {
   Delete,
   Query,
   UseGuards,
+  UseInterceptors,
+  ClassSerializerInterceptor,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -34,13 +36,25 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
+// ─── Helper ────────────────────────────────────────────────────────────────────
+
+function toPermission(data: any): PermissionResponseDto {
+  return plainToInstance(PermissionResponseDto, data, {
+    excludeExtraneousValues: true,
+  });
+}
+
+// ─── Controller ────────────────────────────────────────────────────────────────
+
 @ApiTags('Permissions')
 @Controller({ path: 'permissions', version: '1' })
 @UseGuards(PermissionsGuard)
+@UseInterceptors(ClassSerializerInterceptor)
 @ApiBearerAuth()
 export class PermissionController {
   constructor(private readonly permissionService: PermissionService) {}
 
+  // ── POST / ────────────────────────────────────────────────────────────────
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Permissions('permissions:create')
@@ -60,12 +74,10 @@ export class PermissionController {
     @Body() dto: CreatePermissionDto,
     @CurrentUser() user: any,
   ): Promise<PermissionResponseDto> {
-    const permission = await this.permissionService.create(dto, user);
-    return plainToInstance(PermissionResponseDto, permission, {
-      excludeExtraneousValues: true,
-    });
+    return toPermission(await this.permissionService.create(dto, user));
   }
 
+  // ── GET / ─────────────────────────────────────────────────────────────────
   @Get()
   @Permissions('permissions:read')
   @ApiOperation({ summary: 'Get all permissions with pagination and filters' })
@@ -76,15 +88,14 @@ export class PermissionController {
     description: 'Forbidden – insufficient permissions',
   })
   async findAll(@Query() query: QueryPermissionDto) {
-    const result = await this.permissionService.findAll(query);
+    const { data, meta } = await this.permissionService.findAll(query);
     return {
-      data: plainToInstance(PermissionResponseDto, result.data, {
-        excludeExtraneousValues: true,
-      }),
-      meta: result.meta satisfies PaginationMetaDto,
+      data: data.map(toPermission),
+      meta: meta satisfies PaginationMetaDto,
     };
   }
 
+  // ── GET /:id ──────────────────────────────────────────────────────────────
   @Get(':id')
   @Permissions('permissions:read')
   @ApiOperation({ summary: 'Get a permission by ID' })
@@ -96,12 +107,10 @@ export class PermissionController {
   })
   @ApiResponse({ status: 404, description: 'Permission not found' })
   async findOne(@Param('id') id: string): Promise<PermissionResponseDto> {
-    const permission = await this.permissionService.findOne(id);
-    return plainToInstance(PermissionResponseDto, permission, {
-      excludeExtraneousValues: true,
-    });
+    return toPermission(await this.permissionService.findOne(id));
   }
 
+  // ── PATCH /:id ────────────────────────────────────────────────────────────
   @Patch(':id')
   @Permissions('permissions:update')
   @ApiOperation({ summary: 'Update a permission' })
@@ -118,12 +127,10 @@ export class PermissionController {
     @Body() dto: UpdatePermissionDto,
     @CurrentUser() user: any,
   ): Promise<PermissionResponseDto> {
-    const permission = await this.permissionService.update(id, dto, user);
-    return plainToInstance(PermissionResponseDto, permission, {
-      excludeExtraneousValues: true,
-    });
+    return toPermission(await this.permissionService.update(id, dto, user));
   }
 
+  // ── DELETE /:id ───────────────────────────────────────────────────────────
   @Delete(':id')
   @Permissions('permissions:delete')
   @ApiOperation({ summary: 'Soft delete a permission' })

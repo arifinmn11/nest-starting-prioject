@@ -8,6 +8,8 @@ import {
   Delete,
   Query,
   UseGuards,
+  UseInterceptors,
+  ClassSerializerInterceptor,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -39,13 +41,34 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
+// ─── Helpers ───────────────────────────────────────────────────────────────────
+
+function toUser(data: any): UserResponseDto {
+  return plainToInstance(UserResponseDto, data, {
+    excludeExtraneousValues: true,
+  });
+}
+
+function toUserRoles(userId: string, roles: any[]): UserRolesResponseDto {
+  return {
+    userId,
+    roles: plainToInstance(UserRoleRefResponseDto, roles, {
+      excludeExtraneousValues: true,
+    }),
+  };
+}
+
+// ─── Controller ────────────────────────────────────────────────────────────────
+
 @ApiTags('Users')
 @Controller({ path: 'users', version: '1' })
 @UseGuards(PermissionsGuard)
+@UseInterceptors(ClassSerializerInterceptor)
 @ApiBearerAuth()
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
+  // ── POST / ────────────────────────────────────────────────────────────────
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Permissions('users:create')
@@ -65,12 +88,10 @@ export class UserController {
     @Body() dto: CreateUserDto,
     @CurrentUser() user: any,
   ): Promise<UserResponseDto> {
-    const result = await this.userService.create(dto, user);
-    return plainToInstance(UserResponseDto, result, {
-      excludeExtraneousValues: true,
-    });
+    return toUser(await this.userService.create(dto, user));
   }
 
+  // ── GET / ─────────────────────────────────────────────────────────────────
   @Get()
   @Permissions('users:read')
   @ApiOperation({ summary: 'Get all users with pagination and filters' })
@@ -81,15 +102,14 @@ export class UserController {
     description: 'Forbidden – insufficient permissions',
   })
   async findAll(@Query() query: QueryUserDto) {
-    const result = await this.userService.findAll(query);
+    const { data, meta } = await this.userService.findAll(query);
     return {
-      data: plainToInstance(UserResponseDto, result.data, {
-        excludeExtraneousValues: true,
-      }),
-      meta: result.meta satisfies PaginationMetaDto,
+      data: data.map(toUser),
+      meta: meta satisfies PaginationMetaDto,
     };
   }
 
+  // ── GET /:id ──────────────────────────────────────────────────────────────
   @Get(':id')
   @Permissions('users:read')
   @ApiOperation({ summary: 'Get a user by ID' })
@@ -101,12 +121,10 @@ export class UserController {
   })
   @ApiResponse({ status: 404, description: 'User not found' })
   async findOne(@Param('id') id: string): Promise<UserResponseDto> {
-    const user = await this.userService.findOne(id);
-    return plainToInstance(UserResponseDto, user, {
-      excludeExtraneousValues: true,
-    });
+    return toUser(await this.userService.findOne(id));
   }
 
+  // ── PATCH /:id ────────────────────────────────────────────────────────────
   @Patch(':id')
   @Permissions('users:update')
   @ApiOperation({ summary: 'Update a user' })
@@ -123,12 +141,10 @@ export class UserController {
     @Body() dto: UpdateUserDto,
     @CurrentUser() user: any,
   ): Promise<UserResponseDto> {
-    const result = await this.userService.update(id, dto, user);
-    return plainToInstance(UserResponseDto, result, {
-      excludeExtraneousValues: true,
-    });
+    return toUser(await this.userService.update(id, dto, user));
   }
 
+  // ── DELETE /:id ───────────────────────────────────────────────────────────
   @Delete(':id')
   @Permissions('users:delete')
   @ApiOperation({ summary: 'Soft delete a user' })
@@ -143,6 +159,7 @@ export class UserController {
     await this.userService.remove(id);
   }
 
+  // ── POST /:id/roles ───────────────────────────────────────────────────────
   @Post(':id/roles')
   @Permissions('users:update')
   @ApiOperation({ summary: 'Assign roles to a user' })
@@ -158,14 +175,10 @@ export class UserController {
     @Body() dto: AssignRolesDto,
   ): Promise<UserRolesResponseDto> {
     const result = await this.userService.assignRoles(id, dto);
-    return {
-      userId: result.userId,
-      roles: plainToInstance(UserRoleRefResponseDto, result.roles, {
-        excludeExtraneousValues: true,
-      }),
-    };
+    return toUserRoles(result.userId, result.roles);
   }
 
+  // ── GET /:id/roles ────────────────────────────────────────────────────────
   @Get(':id/roles')
   @Permissions('users:read')
   @ApiOperation({ summary: 'Get all roles for a user' })
@@ -178,11 +191,6 @@ export class UserController {
   @ApiResponse({ status: 404, description: 'User not found' })
   async getRoles(@Param('id') id: string): Promise<UserRolesResponseDto> {
     const result = await this.userService.getRoles(id);
-    return {
-      userId: result.userId,
-      roles: plainToInstance(UserRoleRefResponseDto, result.roles, {
-        excludeExtraneousValues: true,
-      }),
-    };
+    return toUserRoles(result.userId, result.roles);
   }
 }

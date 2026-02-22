@@ -11,48 +11,51 @@ import {
 } from '../../common/exceptions';
 import { PaginationUtil } from '../../common/utils/pagination.util';
 
+// ─── Reusable Prisma fragments ─────────────────────────────────────────────────
+
+const ROLE_INCLUDE = {
+  parentRole: true,
+  _count: { select: { users: true, permissions: true } },
+} as const;
+
+const ROLE_DETAIL_INCLUDE = {
+  parentRole: true,
+  childRoles: true,
+  _count: { select: { users: true, permissions: true } },
+} as const;
+
+// ─── Helper ────────────────────────────────────────────────────────────────────
+
+function getFullName(user: { firstName?: string; lastName?: string }): string {
+  return [user.firstName, user.lastName].filter(Boolean).join(' ');
+}
+
+// ─── Service ───────────────────────────────────────────────────────────────────
+
 @Injectable()
 export class RoleService {
   constructor(private prisma: PrismaService) {}
 
   async create(dto: CreateRoleDto, user: any) {
-    // Check if role already exists
     const existing = await this.prisma.role.findFirst({
-      where: {
-        name: dto.name,
-        deletedAt: null,
-      },
+      where: { name: dto.name, deletedAt: null },
     });
 
     if (existing) {
       throw new ConflictException('Role with this name already exists');
     }
 
-    const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ');
-
-    // Validate parent role if provided
     if (dto.parentRoleId) {
-      const parentRole = await this.prisma.role.findFirst({
-        where: { id: dto.parentRoleId, deletedAt: null },
-      });
-
-      if (!parentRole) {
-        throw new NotFoundException('Parent role not found');
-      }
-
-      // Prevent circular hierarchy
-      if (dto.level && dto.level >= parentRole.level) {
-        throw new BadRequestException(
-          'Child role level must be lower than parent role level',
-        );
-      }
+      await this.validateParentRole(dto.parentRoleId, dto.level);
     }
 
     return this.prisma.role.create({
-      data: dto,
-      include: {
-        parentRole: true,
+      data: {
+        ...dto,
+        createdBy: getFullName(user),
+        updatedBy: getFullName(user),
       },
+      include: { parentRole: true },
     });
   }
 
@@ -66,6 +69,7 @@ export class RoleService {
       sortBy,
       sortOrder = 'desc',
     } = query;
+
     const { skip, take } = PaginationUtil.getSkipTake(page, limit);
     const orderBy = PaginationUtil.buildOrderBy(
       sortBy,
@@ -74,9 +78,7 @@ export class RoleService {
       'level',
     );
 
-    const where: any = {
-      deletedAt: null,
-    };
+    const where: any = { deletedAt: null };
 
     if (search) {
       where.OR = [
@@ -87,12 +89,8 @@ export class RoleService {
 
     if (minLevel !== undefined || maxLevel !== undefined) {
       where.level = {};
-      if (minLevel !== undefined) {
-        where.level.gte = minLevel;
-      }
-      if (maxLevel !== undefined) {
-        where.level.lte = maxLevel;
-      }
+      if (minLevel !== undefined) where.level.gte = minLevel;
+      if (maxLevel !== undefined) where.level.lte = maxLevel;
     }
 
     const [data, total] = await Promise.all([
@@ -100,15 +98,7 @@ export class RoleService {
         where,
         skip,
         take,
-        include: {
-          parentRole: true,
-          _count: {
-            select: {
-              users: true,
-              permissions: true,
-            },
-          },
-        },
+        include: ROLE_INCLUDE,
         orderBy,
       }),
       this.prisma.role.count({ where }),
@@ -120,16 +110,7 @@ export class RoleService {
   async findOne(id: string) {
     const role = await this.prisma.role.findFirst({
       where: { id, deletedAt: null },
-      include: {
-        parentRole: true,
-        childRoles: true,
-        _count: {
-          select: {
-            users: true,
-            permissions: true,
-          },
-        },
-      },
+      include: ROLE_DETAIL_INCLUDE,
     });
 
     if (!role) {
@@ -142,56 +123,33 @@ export class RoleService {
   async update(id: string, dto: UpdateRoleDto, user: any) {
     await this.findOne(id);
 
-    const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ');
-
-    // Check for name conflicts
     if (dto.name) {
-      const existing = await this.prisma.role.findFirst({
-        where: {
-          id: { not: id },
-          name: dto.name,
-          deletedAt: null,
-        },
+      const conflict = await this.prisma.role.findFirst({
+        where: { id: { not: id }, name: dto.name, deletedAt: null },
       });
-
-      if (existing) {
+      if (conflict) {
         throw new ConflictException('Role with this name already exists');
       }
     }
 
-    // Validate parent role if provided
     if (dto.parentRoleId) {
-      const parentRole = await this.prisma.role.findFirst({
-        where: { id: dto.parentRoleId, deletedAt: null },
-      });
-
-      if (!parentRole) {
-        throw new NotFoundException('Parent role not found');
-      }
-
-      // Prevent self-reference
       if (dto.parentRoleId === id) {
         throw new BadRequestException('Role cannot be its own parent');
       }
+      await this.validateParentRole(dto.parentRoleId, dto.level);
     }
 
     return this.prisma.role.update({
       where: { id },
-      data: {
-        ...dto,
-        updatedBy: fullName,
-      },
-      include: {
-        parentRole: true,
-      },
+      data: { ...dto, updatedBy: getFullName(user) },
+      include: { parentRole: true },
     });
   }
 
   async remove(id: string) {
     const role = await this.findOne(id);
 
-    // Check if role has children
-    if (role.childRoles && role.childRoles.length > 0) {
+    if (role.childRoles?.length > 0) {
       throw new BadRequestException(
         'Cannot delete role with child roles. Delete or reassign child roles first.',
       );
@@ -206,31 +164,20 @@ export class RoleService {
   async assignPermissions(id: string, dto: AssignPermissionsDto) {
     await this.findOne(id);
 
-    // Verify all permissions exist
     const permissions = await this.prisma.permission.findMany({
-      where: {
-        id: { in: dto.permissionIds },
-        deletedAt: null,
-      },
+      where: { id: { in: dto.permissionIds }, deletedAt: null },
     });
 
     if (permissions.length !== dto.permissionIds.length) {
       throw new NotFoundException('One or more permissions not found');
     }
 
-    // Delete existing role permissions
-    await this.prisma.rolePermission.deleteMany({
-      where: { roleId: id },
-    });
-
-    // Create new role permissions
-    const rolePermissions = dto.permissionIds.map((permissionId) => ({
-      roleId: id,
-      permissionId,
-    }));
-
+    await this.prisma.rolePermission.deleteMany({ where: { roleId: id } });
     await this.prisma.rolePermission.createMany({
-      data: rolePermissions,
+      data: dto.permissionIds.map((permissionId) => ({
+        roleId: id,
+        permissionId,
+      })),
     });
 
     return this.getPermissions(id);
@@ -241,14 +188,30 @@ export class RoleService {
 
     const rolePermissions = await this.prisma.rolePermission.findMany({
       where: { roleId: id },
-      include: {
-        permission: true,
-      },
+      include: { permission: true },
     });
 
     return {
       roleId: id,
       permissions: rolePermissions.map((rp) => rp.permission),
     };
+  }
+
+  // ─── Private helpers ──────────────────────────────────────────────────────────
+
+  private async validateParentRole(parentRoleId: string, level?: number) {
+    const parentRole = await this.prisma.role.findFirst({
+      where: { id: parentRoleId, deletedAt: null },
+    });
+
+    if (!parentRole) {
+      throw new NotFoundException('Parent role not found');
+    }
+
+    if (level !== undefined && level >= parentRole.level) {
+      throw new BadRequestException(
+        'Child role level must be lower than parent role level',
+      );
+    }
   }
 }

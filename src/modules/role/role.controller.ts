@@ -8,6 +8,8 @@ import {
   Delete,
   Query,
   UseGuards,
+  UseInterceptors,
+  ClassSerializerInterceptor,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -39,13 +41,37 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
+// ─── Helpers ───────────────────────────────────────────────────────────────────
+
+function toRole(data: any): RoleResponseDto {
+  return plainToInstance(RoleResponseDto, data, {
+    excludeExtraneousValues: true,
+  });
+}
+
+function toRolePermissions(
+  roleId: string,
+  permissions: any[],
+): RolePermissionsResponseDto {
+  return {
+    roleId,
+    permissions: plainToInstance(RolePermissionResponseDto, permissions, {
+      excludeExtraneousValues: true,
+    }),
+  };
+}
+
+// ─── Controller ────────────────────────────────────────────────────────────────
+
 @ApiTags('Roles')
 @Controller({ path: 'roles', version: '1' })
 @UseGuards(PermissionsGuard)
+@UseInterceptors(ClassSerializerInterceptor)
 @ApiBearerAuth()
 export class RoleController {
   constructor(private readonly roleService: RoleService) {}
 
+  // ── POST / ────────────────────────────────────────────────────────────────
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Permissions('roles:create')
@@ -65,12 +91,10 @@ export class RoleController {
     @Body() dto: CreateRoleDto,
     @CurrentUser() user: any,
   ): Promise<RoleResponseDto> {
-    const role = await this.roleService.create(dto, user);
-    return plainToInstance(RoleResponseDto, role, {
-      excludeExtraneousValues: true,
-    });
+    return toRole(await this.roleService.create(dto, user));
   }
 
+  // ── GET / ─────────────────────────────────────────────────────────────────
   @Get()
   @Permissions('roles:read')
   @ApiOperation({ summary: 'Get all roles with pagination and filters' })
@@ -81,15 +105,14 @@ export class RoleController {
     description: 'Forbidden – insufficient permissions',
   })
   async findAll(@Query() query: QueryRoleDto) {
-    const result = await this.roleService.findAll(query);
+    const { data, meta } = await this.roleService.findAll(query);
     return {
-      data: plainToInstance(RoleResponseDto, result.data, {
-        excludeExtraneousValues: true,
-      }),
-      meta: result.meta satisfies PaginationMetaDto,
+      data: data.map(toRole),
+      meta: meta satisfies PaginationMetaDto,
     };
   }
 
+  // ── GET /:id ──────────────────────────────────────────────────────────────
   @Get(':id')
   @Permissions('roles:read')
   @ApiOperation({ summary: 'Get a role by ID' })
@@ -101,12 +124,10 @@ export class RoleController {
   })
   @ApiResponse({ status: 404, description: 'Role not found' })
   async findOne(@Param('id') id: string): Promise<RoleResponseDto> {
-    const role = await this.roleService.findOne(id);
-    return plainToInstance(RoleResponseDto, role, {
-      excludeExtraneousValues: true,
-    });
+    return toRole(await this.roleService.findOne(id));
   }
 
+  // ── PATCH /:id ────────────────────────────────────────────────────────────
   @Patch(':id')
   @Permissions('roles:update')
   @ApiOperation({ summary: 'Update a role' })
@@ -123,12 +144,10 @@ export class RoleController {
     @Body() dto: UpdateRoleDto,
     @CurrentUser() user: any,
   ): Promise<RoleResponseDto> {
-    const role = await this.roleService.update(id, dto, user);
-    return plainToInstance(RoleResponseDto, role, {
-      excludeExtraneousValues: true,
-    });
+    return toRole(await this.roleService.update(id, dto, user));
   }
 
+  // ── DELETE /:id ───────────────────────────────────────────────────────────
   @Delete(':id')
   @Permissions('roles:delete')
   @ApiOperation({ summary: 'Soft delete a role' })
@@ -143,6 +162,7 @@ export class RoleController {
     await this.roleService.remove(id);
   }
 
+  // ── POST /:id/permissions ─────────────────────────────────────────────────
   @Post(':id/permissions')
   @Permissions('roles:update')
   @ApiOperation({ summary: 'Assign permissions to a role' })
@@ -161,18 +181,10 @@ export class RoleController {
     @Body() dto: AssignPermissionsDto,
   ): Promise<RolePermissionsResponseDto> {
     const result = await this.roleService.assignPermissions(id, dto);
-    return {
-      roleId: result.roleId,
-      permissions: plainToInstance(
-        RolePermissionResponseDto,
-        result.permissions,
-        {
-          excludeExtraneousValues: true,
-        },
-      ),
-    };
+    return toRolePermissions(result.roleId, result.permissions);
   }
 
+  // ── GET /:id/permissions ──────────────────────────────────────────────────
   @Get(':id/permissions')
   @Permissions('roles:read')
   @ApiOperation({ summary: 'Get all permissions for a role' })
@@ -190,15 +202,6 @@ export class RoleController {
     @Param('id') id: string,
   ): Promise<RolePermissionsResponseDto> {
     const result = await this.roleService.getPermissions(id);
-    return {
-      roleId: result.roleId,
-      permissions: plainToInstance(
-        RolePermissionResponseDto,
-        result.permissions,
-        {
-          excludeExtraneousValues: true,
-        },
-      ),
-    };
+    return toRolePermissions(result.roleId, result.permissions);
   }
 }

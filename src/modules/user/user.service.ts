@@ -8,13 +8,44 @@ import { ConflictException, NotFoundException } from '../../common/exceptions';
 import { PaginationUtil } from '../../common/utils/pagination.util';
 import { PasswordUtil } from '../../common/utils/password.util';
 
+// ─── Reusable Prisma fragments ─────────────────────────────────────────────────
+
+const USER_SELECT = {
+  id: true,
+  email: true,
+  firstName: true,
+  lastName: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+const USER_WITH_COUNT_SELECT = {
+  ...USER_SELECT,
+  _count: {
+    select: {
+      roles: true,
+      posts: true,
+    },
+  },
+} as const;
+
+const ROLE_REF_SELECT = {
+  select: {
+    id: true,
+    name: true,
+    description: true,
+    level: true,
+  },
+} as const;
+
+// ─── Service ───────────────────────────────────────────────────────────────────
+
 @Injectable()
 export class UserService {
   constructor(private prisma: PrismaService) {}
 
-  async create(dto: CreateUserDto, userCreated: any) {
-    const fullName = `${dto.firstName} ${dto.lastName}`;
-    // Check if user already exists
+  async create(dto: CreateUserDto, _requestingUser: any) {
     const existing = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
@@ -23,10 +54,9 @@ export class UserService {
       throw new ConflictException('User with this email already exists');
     }
 
-    // Hash password
+    const fullName = `${dto.firstName} ${dto.lastName}`;
     const hashedPassword = await PasswordUtil.hash(dto.password);
 
-    // Create user
     const user = await this.prisma.user.create({
       data: {
         ...dto,
@@ -36,7 +66,6 @@ export class UserService {
       },
     });
 
-    // Exclude password from response
     const { password, ...result } = user;
     return result;
   }
@@ -50,6 +79,7 @@ export class UserService {
       sortBy,
       sortOrder = 'desc',
     } = query;
+
     const { skip, take } = PaginationUtil.getSkipTake(page, limit);
     const orderBy = PaginationUtil.buildOrderBy(
       sortBy,
@@ -58,9 +88,7 @@ export class UserService {
       'createdAt',
     );
 
-    const where: any = {
-      deletedAt: null,
-    };
+    const where: any = { deletedAt: null };
 
     if (search) {
       where.OR = [
@@ -79,21 +107,7 @@ export class UserService {
         where,
         skip,
         take,
-        select: {
-          id: true,
-          email: true,
-          firstName: true,
-          lastName: true,
-          isActive: true,
-          createdAt: true,
-          updatedAt: true,
-          _count: {
-            select: {
-              roles: true,
-              posts: true,
-            },
-          },
-        },
+        select: USER_WITH_COUNT_SELECT,
         orderBy,
       }),
       this.prisma.user.count({ where }),
@@ -105,21 +119,7 @@ export class UserService {
   async findOne(id: string) {
     const user = await this.prisma.user.findFirst({
       where: { id, deletedAt: null },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        isActive: true,
-        createdAt: true,
-        updatedAt: true,
-        _count: {
-          select: {
-            roles: true,
-            posts: true,
-          },
-        },
-      },
+      select: USER_WITH_COUNT_SELECT,
     });
 
     if (!user) {
@@ -129,88 +129,52 @@ export class UserService {
     return user;
   }
 
-  async update(id: string, dto: UpdateUserDto, userUpdated: any) {
+  async update(id: string, dto: UpdateUserDto, requestingUser: any) {
     await this.findOne(id);
-    const fullName = `${userUpdated.firstName} ${userUpdated.lastName}`;
 
-    // Check for email conflicts
     if (dto.email) {
-      const existing = await this.prisma.user.findFirst({
-        where: {
-          id: { not: id },
-          email: dto.email,
-        },
+      const conflict = await this.prisma.user.findFirst({
+        where: { id: { not: id }, email: dto.email },
       });
-
-      if (existing) {
+      if (conflict) {
         throw new ConflictException('User with this email already exists');
       }
     }
 
-    const user = await this.prisma.user.update({
+    return this.prisma.user.update({
       where: { id },
       data: {
         ...dto,
-        updatedBy: fullName,
+        updatedBy: `${requestingUser.firstName} ${requestingUser.lastName}`,
       },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        isActive: true,
-        createdAt: true,
-        updatedAt: true,
-      },
+      select: USER_SELECT,
     });
-
-    return user;
   }
 
   async remove(id: string) {
     await this.findOne(id);
 
-    const user = await this.prisma.user.update({
+    return this.prisma.user.update({
       where: { id },
       data: { deletedAt: new Date() },
-      select: {
-        id: true,
-        email: true,
-        deletedAt: true,
-      },
+      select: { id: true, email: true, deletedAt: true },
     });
-
-    return user;
   }
 
   async assignRoles(id: string, dto: AssignRolesDto) {
     await this.findOne(id);
 
-    // Verify all roles exist
     const roles = await this.prisma.role.findMany({
-      where: {
-        id: { in: dto.roleIds },
-        deletedAt: null,
-      },
+      where: { id: { in: dto.roleIds }, deletedAt: null },
     });
 
     if (roles.length !== dto.roleIds.length) {
       throw new NotFoundException('One or more roles not found');
     }
 
-    // Delete existing user roles
-    await this.prisma.userRole.deleteMany({
-      where: { userId: id },
-    });
-
-    // Create new user roles
-    const userRoles = dto.roleIds.map((roleId) => ({
-      userId: id,
-      roleId,
-    }));
-
+    await this.prisma.userRole.deleteMany({ where: { userId: id } });
     await this.prisma.userRole.createMany({
-      data: userRoles,
+      data: dto.roleIds.map((roleId) => ({ userId: id, roleId })),
     });
 
     return this.getRoles(id);
@@ -221,16 +185,7 @@ export class UserService {
 
     const userRoles = await this.prisma.userRole.findMany({
       where: { userId: id },
-      include: {
-        role: {
-          select: {
-            id: true,
-            name: true,
-            description: true,
-            level: true,
-          },
-        },
-      },
+      include: { role: ROLE_REF_SELECT },
     });
 
     return {

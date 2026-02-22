@@ -8,6 +8,8 @@ import {
   Delete,
   Query,
   UseGuards,
+  UseInterceptors,
+  ClassSerializerInterceptor,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -34,13 +36,25 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
+// ─── Helper ────────────────────────────────────────────────────────────────────
+
+function toPost(data: any): PostResponseDto {
+  return plainToInstance(PostResponseDto, data, {
+    excludeExtraneousValues: true,
+  });
+}
+
+// ─── Controller ────────────────────────────────────────────────────────────────
+
 @ApiTags('Posts')
 @Controller({ path: 'posts', version: '1' })
 @UseGuards(PermissionsGuard)
+@UseInterceptors(ClassSerializerInterceptor)
 @ApiBearerAuth()
 export class PostController {
   constructor(private readonly postService: PostService) {}
 
+  // ── POST / ────────────────────────────────────────────────────────────────
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Permissions('posts:create')
@@ -59,12 +73,10 @@ export class PostController {
     @Body() dto: CreatePostDto,
     @CurrentUser() user: any,
   ): Promise<PostResponseDto> {
-    const post = await this.postService.create(dto, user);
-    return plainToInstance(PostResponseDto, post, {
-      excludeExtraneousValues: true,
-    });
+    return toPost(await this.postService.create(dto, user));
   }
 
+  // ── GET / ─────────────────────────────────────────────────────────────────
   @Get()
   @Permissions('posts:read')
   @ApiOperation({ summary: 'Get all posts with pagination and filters' })
@@ -75,15 +87,14 @@ export class PostController {
     description: 'Forbidden – insufficient permissions',
   })
   async findAll(@Query() query: QueryPostDto) {
-    const result = await this.postService.findAll(query);
+    const { data, meta } = await this.postService.findAll(query);
     return {
-      data: plainToInstance(PostResponseDto, result.data, {
-        excludeExtraneousValues: true,
-      }),
-      meta: result.meta satisfies PaginationMetaDto,
+      data: data.map(toPost),
+      meta: meta satisfies PaginationMetaDto,
     };
   }
 
+  // ── GET /:id ──────────────────────────────────────────────────────────────
   @Get(':id')
   @Permissions('posts:read')
   @ApiOperation({ summary: 'Get a post by ID' })
@@ -95,12 +106,10 @@ export class PostController {
   })
   @ApiResponse({ status: 404, description: 'Post not found' })
   async findOne(@Param('id') id: string): Promise<PostResponseDto> {
-    const post = await this.postService.findOne(id);
-    return plainToInstance(PostResponseDto, post, {
-      excludeExtraneousValues: true,
-    });
+    return toPost(await this.postService.findOne(id));
   }
 
+  // ── PATCH /:id ────────────────────────────────────────────────────────────
   @Patch(':id')
   @Permissions('posts:update')
   @ApiOperation({ summary: 'Update a post' })
@@ -117,12 +126,10 @@ export class PostController {
     @Body() dto: UpdatePostDto,
     @CurrentUser() user: any,
   ): Promise<PostResponseDto> {
-    const post = await this.postService.update(id, dto, user);
-    return plainToInstance(PostResponseDto, post, {
-      excludeExtraneousValues: true,
-    });
+    return toPost(await this.postService.update(id, dto, user));
   }
 
+  // ── DELETE /:id ───────────────────────────────────────────────────────────
   @Delete(':id')
   @Permissions('posts:delete')
   @ApiOperation({ summary: 'Soft delete a post' })
@@ -140,6 +147,7 @@ export class PostController {
     await this.postService.remove(id, user);
   }
 
+  // ── PATCH /:id/publish ────────────────────────────────────────────────────
   @Patch(':id/publish')
   @Permissions('posts:update')
   @ApiOperation({ summary: 'Toggle post publish status' })
@@ -154,9 +162,6 @@ export class PostController {
     @Param('id') id: string,
     @CurrentUser() user: any,
   ): Promise<PostResponseDto> {
-    const post = await this.postService.togglePublish(id, user);
-    return plainToInstance(PostResponseDto, post, {
-      excludeExtraneousValues: true,
-    });
+    return toPost(await this.postService.togglePublish(id, user));
   }
 }
