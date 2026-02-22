@@ -1,31 +1,9 @@
-import { IsOptional, IsString, IsInt, Min, Max } from 'class-validator';
+import { IsOptional, IsString, IsInt, IsEnum } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { BaseQueryDto, SortOrder } from '../../../common/dto/base-query.dto';
 
-export class QueryRoleDto {
-  @ApiPropertyOptional({
-    example: 1,
-    description: 'Page number',
-    default: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiPropertyOptional({
-    example: 10,
-    description: 'Number of items per page',
-    default: 10,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit?: number = 10;
-
+export class QueryRoleDto extends BaseQueryDto {
   @ApiPropertyOptional({
     example: 'ADMIN',
     description: 'Search in role name or description',
@@ -51,4 +29,22 @@ export class QueryRoleDto {
   @Type(() => Number)
   @IsInt()
   maxLevel?: number;
+
+  @ApiPropertyOptional({
+    enum: ['name', 'level', 'createdAt', 'updatedAt'],
+    example: 'level',
+    description: 'Field to sort by',
+  })
+  @IsOptional()
+  @IsString()
+  declare sortBy?: string;
+
+  @ApiPropertyOptional({
+    enum: SortOrder,
+    example: SortOrder.DESC,
+    description: 'Sort order: asc or desc',
+  })
+  @IsOptional()
+  @IsEnum(SortOrder)
+  declare sortOrder?: SortOrder;
 }

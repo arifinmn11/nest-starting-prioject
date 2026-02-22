@@ -1,39 +1,14 @@
 import {
   IsOptional,
   IsString,
-  IsInt,
-  Min,
-  Max,
   IsUUID,
   IsDateString,
+  IsEnum,
 } from 'class-validator';
-import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { BaseQueryDto, SortOrder } from '../../../common/dto/base-query.dto';
 
-export class QueryActivityLogDto {
-  @ApiPropertyOptional({
-    example: 1,
-    description: 'Page number',
-    default: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiPropertyOptional({
-    example: 10,
-    description: 'Number of items per page',
-    default: 10,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit?: number = 10;
-
+export class QueryActivityLogDto extends BaseQueryDto {
   @ApiPropertyOptional({
     example: '123e4567-e89b-12d3-a456-426614174000',
     description: 'Filter by user ID',
@@ -81,4 +56,22 @@ export class QueryActivityLogDto {
   @IsOptional()
   @IsDateString()
   endDate?: string;
+
+  @ApiPropertyOptional({
+    enum: ['action', 'entity', 'createdAt'],
+    example: 'createdAt',
+    description: 'Field to sort by',
+  })
+  @IsOptional()
+  @IsString()
+  declare sortBy?: string;
+
+  @ApiPropertyOptional({
+    enum: SortOrder,
+    example: SortOrder.DESC,
+    description: 'Sort order: asc or desc',
+  })
+  @IsOptional()
+  @IsEnum(SortOrder)
+  declare sortOrder?: SortOrder;
 }

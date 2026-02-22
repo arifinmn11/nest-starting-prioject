@@ -32,10 +32,26 @@ export class PaginationUtil {
     };
   }
 
-  static buildResult<T>(data: T[], total: number, page: number, limit: number): PaginatedResult<T> {
+  static buildResult<T>(
+    data: T[],
+    total: number,
+    page: number,
+    limit: number,
+  ): PaginatedResult<T> {
     return {
       data,
       meta: this.buildMeta(total, page, limit),
     };
+  }
+
+  static buildOrderBy(
+    sortBy: string | undefined,
+    sortOrder: string = 'desc',
+    allowedFields: string[],
+    defaultField: string,
+  ): Record<string, string> {
+    const field =
+      sortBy && allowedFields.includes(sortBy) ? sortBy : defaultField;
+    return { [field]: sortOrder };
   }
 }

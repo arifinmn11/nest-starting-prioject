@@ -34,8 +34,22 @@ export class PostService {
   }
 
   async findAll(query: QueryPostDto) {
-    const { page = 1, limit = 10, search, published, authorId } = query;
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      published,
+      authorId,
+      sortBy,
+      sortOrder = 'desc',
+    } = query;
     const { skip, take } = PaginationUtil.getSkipTake(page, limit);
+    const orderBy = PaginationUtil.buildOrderBy(
+      sortBy,
+      sortOrder,
+      ['title', 'createdAt', 'updatedAt', 'published'],
+      'createdAt',
+    );
 
     const where: any = {
       deletedAt: null,
@@ -71,7 +85,7 @@ export class PostService {
             },
           },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy,
       }),
       this.prisma.post.count({ where }),
     ]);

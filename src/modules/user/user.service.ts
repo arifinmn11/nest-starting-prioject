@@ -42,8 +42,21 @@ export class UserService {
   }
 
   async findAll(query: QueryUserDto) {
-    const { page = 1, limit = 10, search, isActive } = query;
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      isActive,
+      sortBy,
+      sortOrder = 'desc',
+    } = query;
     const { skip, take } = PaginationUtil.getSkipTake(page, limit);
+    const orderBy = PaginationUtil.buildOrderBy(
+      sortBy,
+      sortOrder,
+      ['email', 'firstName', 'lastName', 'createdAt', 'updatedAt'],
+      'createdAt',
+    );
 
     const where: any = {
       deletedAt: null,
@@ -81,7 +94,7 @@ export class UserService {
             },
           },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy,
       }),
       this.prisma.user.count({ where }),
     ]);

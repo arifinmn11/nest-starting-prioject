@@ -38,8 +38,22 @@ export class PermissionService {
   }
 
   async findAll(query: QueryPermissionDto) {
-    const { page = 1, limit = 10, resource, action, search } = query;
+    const {
+      page = 1,
+      limit = 10,
+      resource,
+      action,
+      search,
+      sortBy,
+      sortOrder = 'desc',
+    } = query;
     const { skip, take } = PaginationUtil.getSkipTake(page, limit);
+    const orderBy = PaginationUtil.buildOrderBy(
+      sortBy,
+      sortOrder,
+      ['name', 'resource', 'action', 'createdAt', 'updatedAt'],
+      'createdAt',
+    );
 
     const where: any = {
       deletedAt: null,
@@ -66,7 +80,7 @@ export class PermissionService {
         where,
         skip,
         take,
-        orderBy: { createdAt: 'desc' },
+        orderBy,
       }),
       this.prisma.permission.count({ where }),
     ]);

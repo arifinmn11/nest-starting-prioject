@@ -1,38 +1,9 @@
-import {
-  IsOptional,
-  IsString,
-  IsInt,
-  Min,
-  Max,
-  IsBoolean,
-} from 'class-validator';
+import { IsOptional, IsString, IsBoolean, IsEnum } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { BaseQueryDto, SortOrder } from '../../../common/dto/base-query.dto';
 
-export class QueryUserDto {
-  @ApiPropertyOptional({
-    example: 1,
-    description: 'Page number',
-    default: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiPropertyOptional({
-    example: 10,
-    description: 'Number of items per page',
-    default: 10,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit?: number = 10;
-
+export class QueryUserDto extends BaseQueryDto {
   @ApiPropertyOptional({
     example: 'john',
     description: 'Search in email, first name, or last name',
@@ -49,4 +20,22 @@ export class QueryUserDto {
   @Type(() => Boolean)
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiPropertyOptional({
+    enum: ['email', 'firstName', 'lastName', 'createdAt', 'updatedAt'],
+    example: 'createdAt',
+    description: 'Field to sort by',
+  })
+  @IsOptional()
+  @IsString()
+  declare sortBy?: string;
+
+  @ApiPropertyOptional({
+    enum: SortOrder,
+    example: SortOrder.DESC,
+    description: 'Sort order: asc or desc',
+  })
+  @IsOptional()
+  @IsEnum(SortOrder)
+  declare sortOrder?: SortOrder;
 }

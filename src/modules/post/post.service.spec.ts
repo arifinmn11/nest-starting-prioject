@@ -114,6 +114,35 @@ describe('PostService', () => {
         }),
       );
     });
+
+    it('should sort by title ascending when sortBy=title&sortOrder=asc', async () => {
+      mockPrisma.post.findMany.mockResolvedValue([]);
+      mockPrisma.post.count.mockResolvedValue(0);
+
+      await service.findAll({ sortBy: 'title', sortOrder: 'asc' as any });
+
+      expect(mockPrisma.post.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: { title: 'asc' },
+        }),
+      );
+    });
+
+    it('should fall back to default createdAt when invalid sortBy is provided', async () => {
+      mockPrisma.post.findMany.mockResolvedValue([]);
+      mockPrisma.post.count.mockResolvedValue(0);
+
+      await service.findAll({
+        sortBy: 'nonexistentField',
+        sortOrder: 'desc' as any,
+      });
+
+      expect(mockPrisma.post.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: { createdAt: 'desc' },
+        }),
+      );
+    });
   });
 
   describe('findOne', () => {

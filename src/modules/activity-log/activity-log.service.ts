@@ -18,8 +18,16 @@ export class ActivityLogService {
       entityId,
       startDate,
       endDate,
+      sortBy,
+      sortOrder = 'desc',
     } = query;
     const { skip, take } = PaginationUtil.getSkipTake(page, limit);
+    const orderBy = PaginationUtil.buildOrderBy(
+      sortBy,
+      sortOrder,
+      ['action', 'entity', 'createdAt'],
+      'createdAt',
+    );
 
     const where: any = {};
 
@@ -64,7 +72,7 @@ export class ActivityLogService {
             },
           },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy,
       }),
       this.prisma.activityLog.count({ where }),
     ]);

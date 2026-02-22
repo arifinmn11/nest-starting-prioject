@@ -239,6 +239,35 @@ describe('RoleService', () => {
       expect(result.meta.page).toBe(1);
       expect(result.meta.limit).toBe(10);
     });
+
+    it('should sort by name ascending when sortBy=name&sortOrder=asc', async () => {
+      mockPrisma.role.findMany.mockResolvedValue([]);
+      mockPrisma.role.count.mockResolvedValue(0);
+
+      await service.findAll({ sortBy: 'name', sortOrder: 'asc' as any });
+
+      expect(mockPrisma.role.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: { name: 'asc' },
+        }),
+      );
+    });
+
+    it('should fall back to default level sort when invalid sortBy is provided', async () => {
+      mockPrisma.role.findMany.mockResolvedValue([]);
+      mockPrisma.role.count.mockResolvedValue(0);
+
+      await service.findAll({
+        sortBy: 'invalidField',
+        sortOrder: 'desc' as any,
+      });
+
+      expect(mockPrisma.role.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: { level: 'desc' },
+        }),
+      );
+    });
   });
 
   // ───────────────────────────── findOne ───────────────────────────────────────

@@ -57,8 +57,22 @@ export class RoleService {
   }
 
   async findAll(query: QueryRoleDto) {
-    const { page = 1, limit = 10, search, minLevel, maxLevel } = query;
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      minLevel,
+      maxLevel,
+      sortBy,
+      sortOrder = 'desc',
+    } = query;
     const { skip, take } = PaginationUtil.getSkipTake(page, limit);
+    const orderBy = PaginationUtil.buildOrderBy(
+      sortBy,
+      sortOrder,
+      ['name', 'level', 'createdAt', 'updatedAt'],
+      'level',
+    );
 
     const where: any = {
       deletedAt: null,
@@ -95,7 +109,7 @@ export class RoleService {
             },
           },
         },
-        orderBy: { level: 'desc' },
+        orderBy,
       }),
       this.prisma.role.count({ where }),
     ]);
