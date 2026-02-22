@@ -66,11 +66,33 @@ export class MenuItemResponseDto {
   })
   resource: string;
 
+  @ApiProperty({ example: 'Posts', description: 'Human-readable menu label' })
+  name: string;
+
+  @ApiProperty({ example: 'file-text', description: 'Lucide icon name' })
+  icon: string;
+
+  @ApiProperty({ example: '/posts', description: 'Frontend route path' })
+  route: string;
+
+  @ApiPropertyOptional({
+    example: null,
+    nullable: true,
+    description: 'Parent resource identifier, null for root nodes',
+  })
+  parentId: string | null;
+
   @ApiProperty({
     example: ['read', 'create', 'update', 'delete'],
     description: 'Actions the user is allowed to perform on this resource',
   })
   actions: string[];
+
+  @ApiPropertyOptional({
+    type: () => [MenuItemResponseDto],
+    description: 'Nested child menu items (up to 3 levels total)',
+  })
+  children?: MenuItemResponseDto[];
 }
 
 /** Full menu-access payload returned by GET /auth/me/menus. */

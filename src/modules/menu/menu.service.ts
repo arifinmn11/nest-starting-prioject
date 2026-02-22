@@ -6,10 +6,23 @@ import { ConflictException, NotFoundException } from '../../common/exceptions';
 
 // ─── Reusable Prisma fragment ──────────────────────────────────────────────────
 
+/** Include up to 3 levels: L1 → children(L2) → children(L3) */
 const MENU_INCLUDE = {
   children: {
     where: { deletedAt: null },
     orderBy: { order: 'asc' as const },
+    include: {
+      children: {
+        where: { deletedAt: null },
+        orderBy: { order: 'asc' as const },
+        include: {
+          children: {
+            where: { deletedAt: null },
+            orderBy: { order: 'asc' as const },
+          },
+        },
+      },
+    },
   },
 } as const;
 
@@ -128,5 +141,34 @@ export class MenuService {
     if (!parent) {
       throw new NotFoundException('Parent menu not found');
     }
+
+    // Enforce max depth of 3 levels (L1 > L2 > L3)
+    const depth = await this.getDepth(parentId);
+    if (depth >= 3) {
+      throw new ConflictException(
+        'Menu hierarchy cannot exceed 3 levels (e.g. Master > Setting > Users)',
+      );
+    }
+  }
+
+  /**
+   * Walk up the tree and count how many levels deep the given node is.
+   * A root node (no parent) is depth 1.
+   */
+  private async getDepth(id: string): Promise<number> {
+    let depth = 1;
+    let currentId: string | null = id;
+
+    while (currentId) {
+      const node = await this.prisma.menu.findFirst({
+        where: { id: currentId, deletedAt: null },
+        select: { parentId: true },
+      });
+      if (!node || !node.parentId) break;
+      depth++;
+      currentId = node.parentId;
+    }
+
+    return depth;
   }
 }

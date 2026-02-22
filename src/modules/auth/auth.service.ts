@@ -188,8 +188,8 @@ export class AuthService {
   // ─── Get menu access for logged-in user ──────────────────────────────────────
 
   async getMenus(userId: string) {
-    // Load user roles + permissions AND the menu table in parallel
-    const [userRoles, allMenus] = await Promise.all([
+    // Load user roles + permissions AND the full menu tree in parallel
+    const [userRoles, rootMenus] = await Promise.all([
       this.prisma.userRole.findMany({
         where: { userId },
         include: {
@@ -214,16 +214,27 @@ export class AuthService {
           },
         },
       }),
+      // Fetch complete 3-level tree (only active, non-deleted root nodes)
       this.prisma.menu.findMany({
-        where: { isActive: true, deletedAt: null },
+        where: { parentId: null, isActive: true, deletedAt: null },
         orderBy: { order: 'asc' },
+        include: {
+          children: {
+            where: { isActive: true, deletedAt: null },
+            orderBy: { order: 'asc' },
+            include: {
+              children: {
+                where: { isActive: true, deletedAt: null },
+                orderBy: { order: 'asc' },
+              },
+            },
+          },
+        },
       }),
     ]);
 
-    // Build Menu lookup map: resource → menu metadata
-    const menuByResource = new Map(allMenus.map((m) => [m.resource, m]));
+    // ── Build permission map ─────────────────────────────────────────────────
 
-    // Filter soft-deleted roles, sort by level desc
     const activeRoles = userRoles
       .map((ur) => ur.role)
       .filter((role) => !role.deletedAt)
@@ -231,12 +242,10 @@ export class AuthService {
 
     const roleNames = [...new Set(activeRoles.map((r) => r.name))];
 
-    // Deduplicate permissions across roles
     const permissionMap = new Map<
       string,
       { resource: string; action: string }
     >();
-
     for (const role of activeRoles) {
       for (const rp of role.permissions) {
         const p = rp.permission;
@@ -246,12 +255,14 @@ export class AuthService {
       }
     }
 
-    // Group actions by resource
+    // resource → sorted actions
     const resourceMap = new Map<string, Set<string>>();
     for (const { resource, action } of permissionMap.values()) {
       if (!resourceMap.has(resource)) resourceMap.set(resource, new Set());
       resourceMap.get(resource)!.add(action);
     }
+
+    // ── Build hierarchical tree ──────────────────────────────────────────────
 
     const ACTION_ORDER = ['read', 'create', 'update', 'delete'];
     const sortActions = (actions: string[]) =>
@@ -260,28 +271,54 @@ export class AuthService {
           (ACTION_ORDER.indexOf(a) === -1 ? 99 : ACTION_ORDER.indexOf(a)) -
           (ACTION_ORDER.indexOf(b) === -1 ? 99 : ACTION_ORDER.indexOf(b)),
       );
-    const fallbackLabel = (r: string) =>
-      r
-        .split('-')
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(' ');
 
-    const menus = [...resourceMap.entries()]
-      .sort(([a], [b]) => {
-        const orderA = menuByResource.get(a)?.order ?? 999;
-        const orderB = menuByResource.get(b)?.order ?? 999;
-        return orderA !== orderB ? orderA - orderB : a.localeCompare(b);
-      })
-      .map(([resource, actionsSet]) => {
-        const m = menuByResource.get(resource);
-        return {
-          resource,
-          name: m?.name ?? fallbackLabel(resource),
-          icon: m?.icon ?? 'circle',
-          route: m?.route ?? `/${resource}`,
-          actions: sortActions([...actionsSet]),
-        };
-      });
+    type MenuNode = {
+      id: string;
+      resource: string;
+      name: string;
+      icon: string;
+      route: string;
+      order: number;
+      parentId: string | null;
+      children?: MenuNode[];
+    };
+
+    const buildNode = (
+      menu: MenuNode,
+    ): {
+      resource: string;
+      name: string;
+      icon: string;
+      route: string;
+      parentId: string | null;
+      actions: string[];
+      children?: any[];
+    } | null => {
+      const actionsSet = resourceMap.get(menu.resource);
+      const actions = actionsSet ? sortActions([...actionsSet]) : [];
+
+      // Recursively build children
+      const childNodes = (menu.children ?? [])
+        .map((c) => buildNode(c as MenuNode))
+        .filter((c): c is NonNullable<typeof c> => c !== null);
+
+      // Include this node only if it has direct access OR accessible children
+      if (actions.length === 0 && childNodes.length === 0) return null;
+
+      return {
+        resource: menu.resource,
+        name: menu.name,
+        icon: menu.icon,
+        route: menu.route,
+        parentId: menu.parentId,
+        actions,
+        ...(childNodes.length > 0 ? { children: childNodes } : {}),
+      } as any;
+    };
+
+    const menus = rootMenus
+      .map((m) => buildNode(m as MenuNode))
+      .filter((m): m is NonNullable<typeof m> => m !== null);
 
     return {
       menus,

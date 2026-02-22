@@ -192,31 +192,221 @@ async function main() {
 
   console.log(`✅ Created ${permissions.length} permissions`);
 
-  // Create default Menus
+  // Create default Menus — 3-level hierarchy
   console.log('Creating default menus...');
-  const menuData = [
-    { resource: 'dashboard',      name: 'Dashboard',      icon: 'home',          route: '/dashboard',      order: 0  },
-    { resource: 'posts',          name: 'Posts',          icon: 'file-text',     route: '/posts',          order: 10 },
-    { resource: 'users',          name: 'Users',          icon: 'users',         route: '/users',          order: 20 },
-    { resource: 'roles',          name: 'Roles',          icon: 'shield',        route: '/roles',          order: 30 },
-    { resource: 'permissions',    name: 'Permissions',    icon: 'lock',          route: '/permissions',    order: 40 },
-    { resource: 'menus',          name: 'Menus',          icon: 'menu',          route: '/menus',          order: 50 },
-    { resource: 'activity-logs',  name: 'Activity Logs',  icon: 'activity',      route: '/activity-logs',  order: 60 },
-  ];
 
-  for (const m of menuData) {
-    await prisma.menu.upsert({
-      where: { resource: m.resource },
-      update: { name: m.name, icon: m.icon, route: m.route, order: m.order },
-      create: { ...m, isActive: true },
-    });
-  }
-  console.log(`✅ Created ${menuData.length} default menus`);
+  // ── Level 1 roots ──────────────────────────────────────────────────────────
+  const menuDashboard = await prisma.menu.upsert({
+    where: { resource: 'dashboard' },
+    update: {
+      name: 'Dashboard',
+      icon: 'home',
+      route: '/dashboard',
+      order: 0,
+      parentId: null,
+    },
+    create: {
+      name: 'Dashboard',
+      icon: 'home',
+      route: '/dashboard',
+      resource: 'dashboard',
+      order: 0,
+      isActive: true,
+    },
+  });
 
+  const menuMaster = await prisma.menu.upsert({
+    where: { resource: 'master' },
+    update: { name: 'Master', icon: 'layout-dashboard', route: '#', order: 10 },
+    create: {
+      name: 'Master',
+      icon: 'layout-dashboard',
+      route: '#',
+      resource: 'master',
+      order: 10,
+      isActive: true,
+    },
+  });
+
+  const menuContent = await prisma.menu.upsert({
+    where: { resource: 'content' },
+    update: { name: 'Content', icon: 'file-text', route: '#', order: 20 },
+    create: {
+      name: 'Content',
+      icon: 'file-text',
+      route: '#',
+      resource: 'content',
+      order: 20,
+      isActive: true,
+    },
+  });
+
+  const menuMonitoring = await prisma.menu.upsert({
+    where: { resource: 'monitoring' },
+    update: { name: 'Monitoring', icon: 'activity', route: '#', order: 30 },
+    create: {
+      name: 'Monitoring',
+      icon: 'activity',
+      route: '#',
+      resource: 'monitoring',
+      order: 30,
+      isActive: true,
+    },
+  });
+
+  // ── Level 2 (children of Master) ───────────────────────────────────────────
+  const menuSetting = await prisma.menu.upsert({
+    where: { resource: 'setting' },
+    update: {
+      name: 'Setting',
+      icon: 'settings',
+      route: '#',
+      order: 10,
+      parentId: menuMaster.id,
+    },
+    create: {
+      name: 'Setting',
+      icon: 'settings',
+      route: '#',
+      resource: 'setting',
+      order: 10,
+      isActive: true,
+      parentId: menuMaster.id,
+    },
+  });
+
+  // ── Level 2 (children of Content) ─────────────────────────────────────────
+  await prisma.menu.upsert({
+    where: { resource: 'posts' },
+    update: {
+      name: 'Posts',
+      icon: 'newspaper',
+      route: '/posts',
+      order: 10,
+      parentId: menuContent.id,
+    },
+    create: {
+      name: 'Posts',
+      icon: 'newspaper',
+      route: '/posts',
+      resource: 'posts',
+      order: 10,
+      isActive: true,
+      parentId: menuContent.id,
+    },
+  });
+
+  // ── Level 2 (children of Monitoring) ──────────────────────────────────────
+  await prisma.menu.upsert({
+    where: { resource: 'activity-logs' },
+    update: {
+      name: 'Activity Logs',
+      icon: 'clock',
+      route: '/activity-logs',
+      order: 10,
+      parentId: menuMonitoring.id,
+    },
+    create: {
+      name: 'Activity Logs',
+      icon: 'clock',
+      route: '/activity-logs',
+      resource: 'activity-logs',
+      order: 10,
+      isActive: true,
+      parentId: menuMonitoring.id,
+    },
+  });
+
+  // ── Level 3 (children of Setting) ─────────────────────────────────────────
+  await prisma.menu.upsert({
+    where: { resource: 'users' },
+    update: {
+      name: 'Users',
+      icon: 'users',
+      route: '/users',
+      order: 10,
+      parentId: menuSetting.id,
+    },
+    create: {
+      name: 'Users',
+      icon: 'users',
+      route: '/users',
+      resource: 'users',
+      order: 10,
+      isActive: true,
+      parentId: menuSetting.id,
+    },
+  });
+
+  await prisma.menu.upsert({
+    where: { resource: 'roles' },
+    update: {
+      name: 'Roles',
+      icon: 'shield',
+      route: '/roles',
+      order: 20,
+      parentId: menuSetting.id,
+    },
+    create: {
+      name: 'Roles',
+      icon: 'shield',
+      route: '/roles',
+      resource: 'roles',
+      order: 20,
+      isActive: true,
+      parentId: menuSetting.id,
+    },
+  });
+
+  await prisma.menu.upsert({
+    where: { resource: 'permissions' },
+    update: {
+      name: 'Permissions',
+      icon: 'lock',
+      route: '/permissions',
+      order: 30,
+      parentId: menuSetting.id,
+    },
+    create: {
+      name: 'Permissions',
+      icon: 'lock',
+      route: '/permissions',
+      resource: 'permissions',
+      order: 30,
+      isActive: true,
+      parentId: menuSetting.id,
+    },
+  });
+
+  await prisma.menu.upsert({
+    where: { resource: 'menus' },
+    update: {
+      name: 'Menus',
+      icon: 'menu',
+      route: '/menus',
+      order: 40,
+      parentId: menuSetting.id,
+    },
+    create: {
+      name: 'Menus',
+      icon: 'menu',
+      route: '/menus',
+      resource: 'menus',
+      order: 40,
+      isActive: true,
+      parentId: menuSetting.id,
+    },
+  });
+
+  console.log('✅ Created 3-level default menus');
+  console.log('   Dashboard');
+  console.log('   Master > Setting > Users, Roles, Permissions, Menus');
+  console.log('   Content > Posts');
+  console.log('   Monitoring > Activity Logs');
 
   // Create Roles with hierarchy
   console.log('Creating roles...');
-  
+
   const superAdminRole = await prisma.role.upsert({
     where: { name: 'SUPER_ADMIN' },
     update: {},
@@ -264,7 +454,7 @@ async function main() {
 
   // Assign permissions to roles
   console.log('Assigning permissions to roles...');
-  
+
   // SUPER_ADMIN gets ALL permissions (fetch from database to ensure we get everything)
   const allPermissions = await prisma.permission.findMany({
     where: { deletedAt: null },
@@ -286,7 +476,9 @@ async function main() {
     });
   }
 
-  console.log(`✅ Assigned ${allPermissions.length} permissions to SUPER_ADMIN`);
+  console.log(
+    `✅ Assigned ${allPermissions.length} permissions to SUPER_ADMIN`,
+  );
 
   // EDITOR gets post permissions
   const postPermissions = permissions.filter((p) => p.resource === 'posts');
@@ -329,7 +521,7 @@ async function main() {
   // Create Super Admin User
   console.log('Creating super admin user...');
   const hashedPassword = await bcrypt.hash('Admin123!', 10);
-  
+
   const superAdmin = await prisma.user.upsert({
     where: { email: 'admin@example.com' },
     update: {},
