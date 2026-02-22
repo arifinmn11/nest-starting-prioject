@@ -16,7 +16,6 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiOkResponse,
   ApiCreatedResponse,
 } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
@@ -26,14 +25,14 @@ import { UpdatePostDto } from './dto/update-post.dto';
 import { QueryPostDto } from './dto/query-post.dto';
 import { PostResponseDto } from './dto/post-response.dto';
 import {
-  PaginatedResponseDto,
   PaginationMetaDto,
+  ApiPaginatedResponse,
+  ApiSingleResponse,
+  SingleApiResponseDto,
 } from '../../common/dto/pagination-response.dto';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-
-const PostPaginatedDto = PaginatedResponseDto(PostResponseDto);
 
 @ApiTags('Posts')
 @Controller({ path: 'posts', version: '1' })
@@ -48,7 +47,7 @@ export class PostController {
   @ApiOperation({ summary: 'Create a new post' })
   @ApiCreatedResponse({
     description: 'Post successfully created',
-    type: PostResponseDto,
+    type: SingleApiResponseDto(PostResponseDto),
   })
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -68,11 +67,8 @@ export class PostController {
 
   @Get()
   @Permissions('posts:read')
-  @ApiOperation({ summary: 'Get all posts with pagination' })
-  @ApiOkResponse({
-    description: 'Paginated list of posts',
-    type: PostPaginatedDto,
-  })
+  @ApiOperation({ summary: 'Get all posts with pagination and filters' })
+  @ApiPaginatedResponse(PostResponseDto, 'Paginated list of posts')
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
@@ -91,10 +87,7 @@ export class PostController {
   @Get(':id')
   @Permissions('posts:read')
   @ApiOperation({ summary: 'Get a post by ID' })
-  @ApiOkResponse({
-    description: 'Post details',
-    type: PostResponseDto,
-  })
+  @ApiSingleResponse(PostResponseDto, 'Post details')
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
@@ -111,10 +104,7 @@ export class PostController {
   @Patch(':id')
   @Permissions('posts:update')
   @ApiOperation({ summary: 'Update a post' })
-  @ApiOkResponse({
-    description: 'Post successfully updated',
-    type: PostResponseDto,
-  })
+  @ApiSingleResponse(PostResponseDto, 'Post successfully updated')
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
@@ -136,7 +126,7 @@ export class PostController {
   @Delete(':id')
   @Permissions('posts:delete')
   @ApiOperation({ summary: 'Soft delete a post' })
-  @ApiOkResponse({ description: 'Post successfully deleted' })
+  @ApiResponse({ status: 200, description: 'Post successfully deleted' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
@@ -153,10 +143,7 @@ export class PostController {
   @Patch(':id/publish')
   @Permissions('posts:update')
   @ApiOperation({ summary: 'Toggle post publish status' })
-  @ApiOkResponse({
-    description: 'Post publish status successfully toggled',
-    type: PostResponseDto,
-  })
+  @ApiSingleResponse(PostResponseDto, 'Post publish status toggled')
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,

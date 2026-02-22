@@ -4,20 +4,18 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiOkResponse,
 } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
 import { ActivityLogService } from './activity-log.service';
 import { QueryActivityLogDto } from './dto/query-activity-log.dto';
 import { ActivityLogResponseDto } from './dto/activity-log-response.dto';
 import {
-  PaginatedResponseDto,
   PaginationMetaDto,
+  ApiPaginatedResponse,
+  ApiSingleResponse,
 } from '../../common/dto/pagination-response.dto';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
-
-const ActivityLogPaginatedDto = PaginatedResponseDto(ActivityLogResponseDto);
 
 @ApiTags('Activity Logs')
 @Controller({ path: 'activity-logs', version: '1' })
@@ -31,10 +29,10 @@ export class ActivityLogController {
   @ApiOperation({
     summary: 'Get all activity logs with pagination and filters',
   })
-  @ApiOkResponse({
-    description: 'Paginated list of activity logs',
-    type: ActivityLogPaginatedDto,
-  })
+  @ApiPaginatedResponse(
+    ActivityLogResponseDto,
+    'Paginated list of activity logs',
+  )
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
@@ -53,10 +51,7 @@ export class ActivityLogController {
   @Get(':id')
   @Permissions('activity-logs:read')
   @ApiOperation({ summary: 'Get an activity log by ID' })
-  @ApiOkResponse({
-    description: 'Activity log details',
-    type: ActivityLogResponseDto,
-  })
+  @ApiSingleResponse(ActivityLogResponseDto, 'Activity log details')
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,

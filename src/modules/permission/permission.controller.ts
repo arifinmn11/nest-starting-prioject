@@ -16,7 +16,6 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiOkResponse,
   ApiCreatedResponse,
 } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
@@ -26,14 +25,14 @@ import { UpdatePermissionDto } from './dto/update-permission.dto';
 import { QueryPermissionDto } from './dto/query-permission.dto';
 import { PermissionResponseDto } from './dto/permission-response.dto';
 import {
-  PaginatedResponseDto,
   PaginationMetaDto,
+  ApiPaginatedResponse,
+  ApiSingleResponse,
+  SingleApiResponseDto,
 } from '../../common/dto/pagination-response.dto';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-
-const PermissionPaginatedDto = PaginatedResponseDto(PermissionResponseDto);
 
 @ApiTags('Permissions')
 @Controller({ path: 'permissions', version: '1' })
@@ -48,7 +47,7 @@ export class PermissionController {
   @ApiOperation({ summary: 'Create a new permission' })
   @ApiCreatedResponse({
     description: 'Permission successfully created',
-    type: PermissionResponseDto,
+    type: SingleApiResponseDto(PermissionResponseDto),
   })
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -69,11 +68,8 @@ export class PermissionController {
 
   @Get()
   @Permissions('permissions:read')
-  @ApiOperation({ summary: 'Get all permissions with pagination' })
-  @ApiOkResponse({
-    description: 'Paginated list of permissions',
-    type: PermissionPaginatedDto,
-  })
+  @ApiOperation({ summary: 'Get all permissions with pagination and filters' })
+  @ApiPaginatedResponse(PermissionResponseDto, 'Paginated list of permissions')
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
@@ -92,10 +88,7 @@ export class PermissionController {
   @Get(':id')
   @Permissions('permissions:read')
   @ApiOperation({ summary: 'Get a permission by ID' })
-  @ApiOkResponse({
-    description: 'Permission details',
-    type: PermissionResponseDto,
-  })
+  @ApiSingleResponse(PermissionResponseDto, 'Permission details')
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
@@ -112,10 +105,7 @@ export class PermissionController {
   @Patch(':id')
   @Permissions('permissions:update')
   @ApiOperation({ summary: 'Update a permission' })
-  @ApiOkResponse({
-    description: 'Permission successfully updated',
-    type: PermissionResponseDto,
-  })
+  @ApiSingleResponse(PermissionResponseDto, 'Permission successfully updated')
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
@@ -137,7 +127,7 @@ export class PermissionController {
   @Delete(':id')
   @Permissions('permissions:delete')
   @ApiOperation({ summary: 'Soft delete a permission' })
-  @ApiOkResponse({ description: 'Permission successfully deleted' })
+  @ApiResponse({ status: 200, description: 'Permission successfully deleted' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,

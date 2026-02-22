@@ -16,7 +16,6 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiOkResponse,
   ApiCreatedResponse,
 } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
@@ -31,14 +30,14 @@ import {
   UserRoleRefResponseDto,
 } from './dto/user-response.dto';
 import {
-  PaginatedResponseDto,
   PaginationMetaDto,
+  ApiPaginatedResponse,
+  ApiSingleResponse,
+  SingleApiResponseDto,
 } from '../../common/dto/pagination-response.dto';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-
-const UserPaginatedDto = PaginatedResponseDto(UserResponseDto);
 
 @ApiTags('Users')
 @Controller({ path: 'users', version: '1' })
@@ -53,7 +52,7 @@ export class UserController {
   @ApiOperation({ summary: 'Create a new user' })
   @ApiCreatedResponse({
     description: 'User successfully created',
-    type: UserResponseDto,
+    type: SingleApiResponseDto(UserResponseDto),
   })
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -74,11 +73,8 @@ export class UserController {
 
   @Get()
   @Permissions('users:read')
-  @ApiOperation({ summary: 'Get all users with pagination' })
-  @ApiOkResponse({
-    description: 'Paginated list of users',
-    type: UserPaginatedDto,
-  })
+  @ApiOperation({ summary: 'Get all users with pagination and filters' })
+  @ApiPaginatedResponse(UserResponseDto, 'Paginated list of users')
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
@@ -97,7 +93,7 @@ export class UserController {
   @Get(':id')
   @Permissions('users:read')
   @ApiOperation({ summary: 'Get a user by ID' })
-  @ApiOkResponse({ description: 'User details', type: UserResponseDto })
+  @ApiSingleResponse(UserResponseDto, 'User details')
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
@@ -114,10 +110,7 @@ export class UserController {
   @Patch(':id')
   @Permissions('users:update')
   @ApiOperation({ summary: 'Update a user' })
-  @ApiOkResponse({
-    description: 'User successfully updated',
-    type: UserResponseDto,
-  })
+  @ApiSingleResponse(UserResponseDto, 'User successfully updated')
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
@@ -139,7 +132,7 @@ export class UserController {
   @Delete(':id')
   @Permissions('users:delete')
   @ApiOperation({ summary: 'Soft delete a user' })
-  @ApiOkResponse({ description: 'User successfully deleted' })
+  @ApiResponse({ status: 200, description: 'User successfully deleted' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
@@ -153,10 +146,7 @@ export class UserController {
   @Post(':id/roles')
   @Permissions('users:update')
   @ApiOperation({ summary: 'Assign roles to a user' })
-  @ApiOkResponse({
-    description: 'Roles successfully assigned',
-    type: UserRolesResponseDto,
-  })
+  @ApiSingleResponse(UserRolesResponseDto, 'Roles successfully assigned')
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
@@ -179,10 +169,7 @@ export class UserController {
   @Get(':id/roles')
   @Permissions('users:read')
   @ApiOperation({ summary: 'Get all roles for a user' })
-  @ApiOkResponse({
-    description: 'List of roles for the user',
-    type: UserRolesResponseDto,
-  })
+  @ApiSingleResponse(UserRolesResponseDto, 'List of roles for the user')
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
