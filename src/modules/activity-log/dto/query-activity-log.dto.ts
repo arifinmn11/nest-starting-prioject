@@ -10,6 +10,15 @@ import { BaseQueryDto, SortOrder } from '../../../common/dto/base-query.dto';
 
 export class QueryActivityLogDto extends BaseQueryDto {
   @ApiPropertyOptional({
+    example: 'login',
+    description:
+      'Global search across action, entity, entityId, and user (email/firstName/lastName)',
+  })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({
     example: '123e4567-e89b-12d3-a456-426614174000',
     description: 'Filter by user ID',
   })

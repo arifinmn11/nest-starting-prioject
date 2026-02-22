@@ -30,6 +30,7 @@ import {
   RoleResponseDto,
   RolePermissionsResponseDto,
   RolePermissionResponseDto,
+  PermissionGroupDto,
 } from './dto/role-response.dto';
 import {
   PaginationMetaDto,
@@ -187,7 +188,9 @@ export class RoleController {
   // ── GET /:id/permissions ──────────────────────────────────────────────────
   @Get(':id/permissions')
   @Permissions('roles:read')
-  @ApiOperation({ summary: 'Get all permissions for a role' })
+  @ApiOperation({
+    summary: 'Get all permissions assigned to a role (flat list)',
+  })
   @ApiSingleResponse(
     RolePermissionsResponseDto,
     'List of permissions for the role',
@@ -203,5 +206,32 @@ export class RoleController {
   ): Promise<RolePermissionsResponseDto> {
     const result = await this.roleService.getPermissions(id);
     return toRolePermissions(result.roleId, result.permissions);
+  }
+
+  // ── GET /:id/permissions/grouped ──────────────────────────────────────────
+  @Get(':id/permissions/grouped')
+  @Permissions('roles:read')
+  @ApiOperation({
+    summary: 'Get all permissions grouped by resource/menu for a role',
+    description:
+      'Returns every active permission in the system grouped by resource ' +
+      '(menu), with is_active=true for permissions already assigned to this role. ' +
+      'Use this to build a permission-assignment UI.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Grouped permissions with is_active flags',
+    type: [PermissionGroupDto],
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden – insufficient permissions',
+  })
+  @ApiResponse({ status: 404, description: 'Role not found' })
+  async getGroupedPermissions(
+    @Param('id') id: string,
+  ): Promise<PermissionGroupDto[]> {
+    return this.roleService.getGroupedPermissions(id);
   }
 }

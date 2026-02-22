@@ -95,3 +95,68 @@ export class RolePermissionsResponseDto {
   @ApiProperty({ type: [RolePermissionResponseDto] })
   permissions: RolePermissionResponseDto[];
 }
+
+// ─── Grouped Permissions (for role permission management UI) ──────────────────
+
+/** One permission row inside a group — includes is_active (assigned to role). */
+export class PermissionGroupItemDto {
+  @ApiProperty({ example: '123e4567-e89b-12d3-a456-426614174000' })
+  id: string;
+
+  @ApiProperty({ example: 'posts:create' })
+  name: string;
+
+  @ApiProperty({
+    example: 'create',
+    description: 'Action: read | create | update | delete',
+  })
+  action: string;
+
+  @ApiPropertyOptional({ example: 'Allows creating posts' })
+  description?: string | null;
+
+  @ApiProperty({
+    example: true,
+    description: 'true = permission is currently assigned to this role',
+  })
+  is_active: boolean;
+}
+
+/** One menu/resource group with its permissions and optional children. */
+export class PermissionGroupDto {
+  @ApiProperty({
+    example: 'posts',
+    description: 'Resource key used as menu slug',
+  })
+  resource: string;
+
+  @ApiProperty({ example: 'Posts', description: 'Human-readable menu label' })
+  name: string;
+
+  @ApiProperty({
+    example: 'file-text',
+    description: 'Lucide / Heroicons icon name',
+  })
+  icon: string;
+
+  @ApiProperty({ example: '/posts', description: 'Frontend route path' })
+  route: string;
+
+  @ApiProperty({
+    example: true,
+    description:
+      'true = at least one permission in this group is assigned to the role',
+  })
+  is_active: boolean;
+
+  @ApiProperty({ type: [PermissionGroupItemDto] })
+  permissions: PermissionGroupItemDto[];
+
+  @ApiProperty({
+    type: () => PermissionGroupDto,
+    isArray: true,
+    description:
+      'Sub-menu groups (reserved for future hierarchy, currently always empty)',
+  })
+  children: PermissionGroupDto[];
+}

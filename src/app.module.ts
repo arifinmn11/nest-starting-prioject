@@ -29,6 +29,7 @@ import { RoleModule } from './modules/role/role.module';
 import { UserModule } from './modules/user/user.module';
 import { PostModule } from './modules/post/post.module';
 import { ActivityLogModule } from './modules/activity-log/activity-log.module';
+import { MenuModule } from './modules/menu/menu.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { ActivityLogModule } from './modules/activity-log/activity-log.module';
     UserModule,
     PostModule,
     ActivityLogModule,
+    MenuModule,
   ],
   providers: [
     {

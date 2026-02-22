@@ -192,6 +192,28 @@ async function main() {
 
   console.log(`✅ Created ${permissions.length} permissions`);
 
+  // Create default Menus
+  console.log('Creating default menus...');
+  const menuData = [
+    { resource: 'dashboard',      name: 'Dashboard',      icon: 'home',          route: '/dashboard',      order: 0  },
+    { resource: 'posts',          name: 'Posts',          icon: 'file-text',     route: '/posts',          order: 10 },
+    { resource: 'users',          name: 'Users',          icon: 'users',         route: '/users',          order: 20 },
+    { resource: 'roles',          name: 'Roles',          icon: 'shield',        route: '/roles',          order: 30 },
+    { resource: 'permissions',    name: 'Permissions',    icon: 'lock',          route: '/permissions',    order: 40 },
+    { resource: 'menus',          name: 'Menus',          icon: 'menu',          route: '/menus',          order: 50 },
+    { resource: 'activity-logs',  name: 'Activity Logs',  icon: 'activity',      route: '/activity-logs',  order: 60 },
+  ];
+
+  for (const m of menuData) {
+    await prisma.menu.upsert({
+      where: { resource: m.resource },
+      update: { name: m.name, icon: m.icon, route: m.route, order: m.order },
+      create: { ...m, isActive: true },
+    });
+  }
+  console.log(`✅ Created ${menuData.length} default menus`);
+
+
   // Create Roles with hierarchy
   console.log('Creating roles...');
   

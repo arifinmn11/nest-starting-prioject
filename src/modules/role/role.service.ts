@@ -87,11 +87,11 @@ export class RoleService {
       ];
     }
 
-    if (minLevel !== undefined || maxLevel !== undefined) {
-      where.level = {};
-      if (minLevel !== undefined) where.level.gte = minLevel;
-      if (maxLevel !== undefined) where.level.lte = maxLevel;
-    }
+    // if (minLevel !== undefined || maxLevel !== undefined) {
+    //   where.level = {};
+    //   if (minLevel !== undefined) where.level.gte = minLevel;
+    //   if (maxLevel !== undefined) where.level.lte = maxLevel;
+    // }
 
     const [data, total] = await Promise.all([
       this.prisma.role.findMany({
@@ -195,6 +195,97 @@ export class RoleService {
       roleId: id,
       permissions: rolePermissions.map((rp) => rp.permission),
     };
+  }
+
+  async getGroupedPermissions(roleId: string) {
+    await this.findOne(roleId); // validates role exists
+
+    // Run all three queries in parallel
+    const [allPermissions, rolePermissions, allMenus] = await Promise.all([
+      this.prisma.permission.findMany({
+        where: { deletedAt: null },
+        orderBy: [{ resource: 'asc' }, { action: 'asc' }],
+      }),
+      this.prisma.rolePermission.findMany({
+        where: { roleId },
+        select: { permissionId: true },
+      }),
+      this.prisma.menu.findMany({
+        where: { deletedAt: null },
+        orderBy: { order: 'asc' },
+      }),
+    ]);
+
+    const assignedIds = new Set(rolePermissions.map((rp) => rp.permissionId));
+
+    // Build a resource → Menu lookup map
+    const menuByResource = new Map(allMenus.map((m) => [m.resource, m]));
+
+    // Group permissions by resource
+    const ACTION_ORDER = ['read', 'create', 'update', 'delete'];
+    const resourceMap = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        action: string;
+        description: string | null;
+        is_active: boolean;
+      }[]
+    >();
+
+    for (const p of allPermissions) {
+      if (!resourceMap.has(p.resource)) resourceMap.set(p.resource, []);
+      resourceMap.get(p.resource)!.push({
+        id: p.id,
+        name: p.name,
+        action: p.action,
+        description: p.description ?? null,
+        is_active: assignedIds.has(p.id),
+      });
+    }
+
+    // Sort a resource's permissions by canonical action order
+    const sortActions = <T extends { action: string }>(items: T[]) =>
+      items.sort(
+        (a, b) =>
+          (ACTION_ORDER.indexOf(a.action) === -1
+            ? 99
+            : ACTION_ORDER.indexOf(a.action)) -
+          (ACTION_ORDER.indexOf(b.action) === -1
+            ? 99
+            : ACTION_ORDER.indexOf(b.action)),
+      );
+
+    // Fallback label/icon for resources with no Menu record yet
+    const fallbackLabel = (r: string) =>
+      r
+        .split('-')
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+
+    const groups = [...resourceMap.entries()]
+      .sort(([a], [b]) => {
+        // Sort by Menu.order first, then alphabetically
+        const orderA = menuByResource.get(a)?.order ?? 999;
+        const orderB = menuByResource.get(b)?.order ?? 999;
+        return orderA !== orderB ? orderA - orderB : a.localeCompare(b);
+      })
+      .map(([resource, permissions]) => {
+        const menu = menuByResource.get(resource);
+        const sorted = sortActions(permissions);
+        return {
+          resource,
+          name: menu?.name ?? fallbackLabel(resource),
+          icon: menu?.icon ?? 'circle',
+          route: menu?.route ?? `/${resource}`,
+          is_active: sorted.some((p) => p.is_active),
+          permissions: sorted,
+          children: [],
+        };
+      });
+
+    return groups;
   }
 
   // ─── Private helpers ──────────────────────────────────────────────────────────

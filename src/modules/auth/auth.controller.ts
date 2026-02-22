@@ -26,6 +26,7 @@ import {
   RefreshTokenResponseDto,
   LogoutResponseDto,
   MeResponseDto,
+  MenusResponseDto,
 } from './dto/auth-response.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -121,5 +122,25 @@ export class AuthController {
         excludeExtraneousValues: true,
       }),
     };
+  }
+
+  // ── GET /auth/me/menus ────────────────────────────────────────────────────
+  @Get('me/menus')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get menus the current user is allowed to access',
+    description:
+      'Returns a list of resources (menus) grouped by action based on the ' +
+      "permissions assigned to the user's roles. Use this to drive dynamic " +
+      'sidebar/menu rendering on the frontend.',
+  })
+  @ApiOkResponse({
+    description: 'Menu access list for the authenticated user',
+    type: MenusResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getMenus(@CurrentUser() user: any): Promise<MenusResponseDto> {
+    return this.authService.getMenus(user.id);
   }
 }

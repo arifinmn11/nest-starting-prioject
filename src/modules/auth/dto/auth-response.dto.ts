@@ -55,3 +55,42 @@ export class MeResponseDto {
   @ApiProperty({ type: AuthUserResponseDto })
   user: AuthUserResponseDto;
 }
+
+// ─── Menu access response ─────────────────────────────────────────────────────
+
+/** One menu item — the resource the user can access and which actions are allowed. */
+export class MenuItemResponseDto {
+  @ApiProperty({
+    example: 'posts',
+    description: 'Resource identifier (menu slug)',
+  })
+  resource: string;
+
+  @ApiProperty({
+    example: ['read', 'create', 'update', 'delete'],
+    description: 'Actions the user is allowed to perform on this resource',
+  })
+  actions: string[];
+}
+
+/** Full menu-access payload returned by GET /auth/me/menus. */
+export class MenusResponseDto {
+  @ApiProperty({
+    type: [MenuItemResponseDto],
+    description: 'Menus (resources) the user can access, grouped by resource',
+  })
+  menus: MenuItemResponseDto[];
+
+  @ApiProperty({
+    example: ['posts:read', 'posts:create', 'users:read'],
+    description: 'Flat list of all permission strings the user holds',
+  })
+  permissions: string[];
+
+  @ApiProperty({
+    type: [String],
+    example: ['ADMIN', 'EDITOR'],
+    description: 'Names of the roles assigned to the user',
+  })
+  roles: string[];
+}

@@ -25,6 +25,7 @@ export class ActivityLogService {
     const {
       page = 1,
       limit = 10,
+      search,
       userId,
       action,
       entity,
@@ -44,6 +45,23 @@ export class ActivityLogService {
     );
 
     const where: any = {};
+
+    if (search) {
+      where.OR = [
+        { action: { contains: search, mode: 'insensitive' } },
+        { entity: { contains: search, mode: 'insensitive' } },
+        { entityId: { contains: search, mode: 'insensitive' } },
+        {
+          user: {
+            OR: [
+              { email: { contains: search, mode: 'insensitive' } },
+              { firstName: { contains: search, mode: 'insensitive' } },
+              { lastName: { contains: search, mode: 'insensitive' } },
+            ],
+          },
+        },
+      ];
+    }
 
     if (userId) where.userId = userId;
     if (action) where.action = action;

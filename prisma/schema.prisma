@@ -191,3 +191,31 @@ model ActivityLog {
   @@index([createdAt])
   @@map("activity_logs")
 }
+
+model Menu {
+  id       String  @id @default(uuid())
+  name     String  // e.g., "Posts", "Users"
+  icon     String  @default("circle") // Lucide icon name, e.g. "file-text"
+  route    String  // Frontend route path, e.g. "/posts"
+  resource String  @unique // Maps to Permission.resource, e.g. "posts"
+  order    Int     @default(0) // Sort order within the same parent
+  isActive Boolean @default(true)
+
+  // Self-referential hierarchy (parent-child menus)
+  parentId String?
+  parent   Menu?   @relation("MenuHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Menu[]  @relation("MenuHierarchy")
+
+  // Audit fields
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+
+  @@index([resource])
+  @@index([parentId])
+  @@index([order])
+  @@index([isActive])
+  @@map("menus")
+}

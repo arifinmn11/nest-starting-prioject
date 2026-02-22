@@ -2,7 +2,9 @@ import { z } from 'zod';
 
 export const envSchema = z.object({
   // Application
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  NODE_ENV: z
+    .enum(['development', 'production', 'test'])
+    .default('development'),
   PORT: z.coerce.number().default(3000),
   API_PREFIX: z.string().default('api'),
   API_VERSION: z.string().default('1'),
@@ -24,14 +26,19 @@ export const envSchema = z.object({
 
   // Rate Limiting
   RATE_LIMIT_TTL: z.string().default('60').transform(Number),
-  RATE_LIMIT_MAX: z.string().default('100').transform(Number),
+  RATE_LIMIT_MAX: z.string().default('1000').transform(Number),
 
   // CORS
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
 
   // Logger
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
-  LOG_PRETTY: z.string().default('false').transform((val) => val === 'true'),
+  LOG_LEVEL: z
+    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
+    .default('info'),
+  LOG_PRETTY: z
+    .string()
+    .default('false')
+    .transform((val) => val === 'true'),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
