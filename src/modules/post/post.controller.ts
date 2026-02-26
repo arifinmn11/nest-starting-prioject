@@ -12,6 +12,11 @@ import {
   ClassSerializerInterceptor,
   HttpCode,
   HttpStatus,
+  UploadedFile,
+  ParseFilePipe,
+  MaxFileSizeValidator,
+  FileTypeValidator,
+  BadRequestException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -19,7 +24,10 @@ import {
   ApiResponse,
   ApiBearerAuth,
   ApiCreatedResponse,
+  ApiConsumes,
+  ApiBody,
 } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { plainToInstance } from 'class-transformer';
 import { PostService } from './post.service';
 import { CreatePostDto } from './dto/create-post.dto';
@@ -35,10 +43,18 @@ import {
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  imageStorage,
+  imageFileFilter,
+  MAX_FILE_SIZE,
+} from '../../common/utils/upload.util';
 
 // ─── Helper ────────────────────────────────────────────────────────────────────
 
 function toPost(data: any): PostResponseDto {
+  // Map pivot categories/tags into plain arrays expected by the DTO getters
+  data._categories = data.categories;
+  data._tags = data.tags;
   return plainToInstance(PostResponseDto, data, {
     excludeExtraneousValues: true,
   });
@@ -69,6 +85,7 @@ export class PostController {
     status: 403,
     description: 'Forbidden – insufficient permissions',
   })
+  @ApiResponse({ status: 409, description: 'Slug already taken' })
   async create(
     @Body() dto: CreatePostDto,
     @CurrentUser() user: any,
@@ -79,7 +96,9 @@ export class PostController {
   // ── GET / ─────────────────────────────────────────────────────────────────
   @Get()
   @Permissions('posts:read')
-  @ApiOperation({ summary: 'Get all posts with pagination and filters' })
+  @ApiOperation({
+    summary: 'Get all posts with pagination, search, and filters',
+  })
   @ApiPaginatedResponse(PostResponseDto, 'Paginated list of posts')
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
@@ -92,6 +111,16 @@ export class PostController {
       data: data.map(toPost),
       meta: meta satisfies PaginationMetaDto,
     };
+  }
+
+  // ── GET /slug/:slug ───────────────────────────────────────────────────────
+  @Get('slug/:slug')
+  @Permissions('posts:read')
+  @ApiOperation({ summary: 'Get a published post by slug (public-friendly)' })
+  @ApiSingleResponse(PostResponseDto, 'Post details')
+  @ApiResponse({ status: 404, description: 'Post not found' })
+  async findBySlug(@Param('slug') slug: string): Promise<PostResponseDto> {
+    return toPost(await this.postService.findBySlug(slug));
   }
 
   // ── GET /:id ──────────────────────────────────────────────────────────────
@@ -163,5 +192,50 @@ export class PostController {
     @CurrentUser() user: any,
   ): Promise<PostResponseDto> {
     return toPost(await this.postService.togglePublish(id, user));
+  }
+
+  // ── POST /:id/cover-image ───────────────────────────────────────
+  @Post(':id/cover-image')
+  @Permissions('posts:update')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: imageStorage,
+      fileFilter: imageFileFilter,
+      limits: { fileSize: MAX_FILE_SIZE },
+    }),
+  )
+  @ApiOperation({ summary: 'Upload a cover image for a post' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'Image file (JPEG, PNG, WebP, GIF — max 5 MB)',
+        },
+      },
+    },
+  })
+  @ApiSingleResponse(PostResponseDto, 'Cover image uploaded and post updated')
+  @ApiResponse({ status: 400, description: 'Invalid file type or size' })
+  @ApiResponse({ status: 404, description: 'Post not found' })
+  async uploadCoverImage(
+    @Param('id') id: string,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: MAX_FILE_SIZE }),
+          new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|gif)$/ }),
+        ],
+        fileIsRequired: true,
+      }),
+    )
+    file: Express.Multer.File,
+    @CurrentUser() user: any,
+  ): Promise<PostResponseDto> {
+    return toPost(await this.postService.uploadCoverImage(id, file, user));
   }
 }

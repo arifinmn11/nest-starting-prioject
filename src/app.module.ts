@@ -30,6 +30,10 @@ import { UserModule } from './modules/user/user.module';
 import { PostModule } from './modules/post/post.module';
 import { ActivityLogModule } from './modules/activity-log/activity-log.module';
 import { MenuModule } from './modules/menu/menu.module';
+import { CategoryModule } from './modules/category/category.module';
+import { TagModule } from './modules/tag/tag.module';
+import { CommentModule } from './modules/comment/comment.module';
+import { UploadModule } from './modules/upload/upload.module';
 
 @Module({
   imports: [
@@ -49,6 +53,10 @@ import { MenuModule } from './modules/menu/menu.module';
     PostModule,
     ActivityLogModule,
     MenuModule,
+    CategoryModule,
+    TagModule,
+    CommentModule,
+    UploadModule,
   ],
   providers: [
     {

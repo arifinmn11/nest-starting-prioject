@@ -188,6 +188,174 @@ async function main() {
         description: 'Read activity logs',
       },
     }),
+
+    // Category permissions
+    prisma.permission.upsert({
+      where: { name: 'categories:create' },
+      update: {},
+      create: {
+        name: 'categories:create',
+        resource: 'categories',
+        action: 'create',
+        description: 'Create categories',
+      },
+    }),
+    prisma.permission.upsert({
+      where: { name: 'categories:read' },
+      update: {},
+      create: {
+        name: 'categories:read',
+        resource: 'categories',
+        action: 'read',
+        description: 'Read categories',
+      },
+    }),
+    prisma.permission.upsert({
+      where: { name: 'categories:update' },
+      update: {},
+      create: {
+        name: 'categories:update',
+        resource: 'categories',
+        action: 'update',
+        description: 'Update categories',
+      },
+    }),
+    prisma.permission.upsert({
+      where: { name: 'categories:delete' },
+      update: {},
+      create: {
+        name: 'categories:delete',
+        resource: 'categories',
+        action: 'delete',
+        description: 'Delete categories',
+      },
+    }),
+
+    // Tag permissions
+    prisma.permission.upsert({
+      where: { name: 'tags:create' },
+      update: {},
+      create: {
+        name: 'tags:create',
+        resource: 'tags',
+        action: 'create',
+        description: 'Create tags',
+      },
+    }),
+    prisma.permission.upsert({
+      where: { name: 'tags:read' },
+      update: {},
+      create: {
+        name: 'tags:read',
+        resource: 'tags',
+        action: 'read',
+        description: 'Read tags',
+      },
+    }),
+    prisma.permission.upsert({
+      where: { name: 'tags:update' },
+      update: {},
+      create: {
+        name: 'tags:update',
+        resource: 'tags',
+        action: 'update',
+        description: 'Update tags',
+      },
+    }),
+    prisma.permission.upsert({
+      where: { name: 'tags:delete' },
+      update: {},
+      create: {
+        name: 'tags:delete',
+        resource: 'tags',
+        action: 'delete',
+        description: 'Delete tags',
+      },
+    }),
+
+    // Comment permissions
+    prisma.permission.upsert({
+      where: { name: 'comments:create' },
+      update: {},
+      create: {
+        name: 'comments:create',
+        resource: 'comments',
+        action: 'create',
+        description: 'Create comments',
+      },
+    }),
+    prisma.permission.upsert({
+      where: { name: 'comments:read' },
+      update: {},
+      create: {
+        name: 'comments:read',
+        resource: 'comments',
+        action: 'read',
+        description: 'Read comments',
+      },
+    }),
+    prisma.permission.upsert({
+      where: { name: 'comments:update' },
+      update: {},
+      create: {
+        name: 'comments:update',
+        resource: 'comments',
+        action: 'update',
+        description: 'Update comments',
+      },
+    }),
+    prisma.permission.upsert({
+      where: { name: 'comments:delete' },
+      update: {},
+      create: {
+        name: 'comments:delete',
+        resource: 'comments',
+        action: 'delete',
+        description: 'Delete comments',
+      },
+    }),
+
+    // Menu permissions
+    prisma.permission.upsert({
+      where: { name: 'menus:create' },
+      update: {},
+      create: {
+        name: 'menus:create',
+        resource: 'menus',
+        action: 'create',
+        description: 'Create menus',
+      },
+    }),
+    prisma.permission.upsert({
+      where: { name: 'menus:read' },
+      update: {},
+      create: {
+        name: 'menus:read',
+        resource: 'menus',
+        action: 'read',
+        description: 'Read menus',
+      },
+    }),
+    prisma.permission.upsert({
+      where: { name: 'menus:update' },
+      update: {},
+      create: {
+        name: 'menus:update',
+        resource: 'menus',
+        action: 'update',
+        description: 'Update menus',
+      },
+    }),
+    prisma.permission.upsert({
+      where: { name: 'menus:delete' },
+      update: {},
+      create: {
+        name: 'menus:delete',
+        resource: 'menus',
+        action: 'delete',
+        description: 'Delete menus',
+      },
+    }),
   ]);
 
   console.log(`✅ Created ${permissions.length} permissions`);
@@ -314,6 +482,67 @@ async function main() {
       order: 10,
       isActive: true,
       parentId: menuMonitoring.id,
+    },
+  });
+
+  // ── Additional Level 2 (children of Content) ──────────────────────────────
+  await prisma.menu.upsert({
+    where: { resource: 'categories' },
+    update: {
+      name: 'Categories',
+      icon: 'folder',
+      route: '/categories',
+      order: 20,
+      parentId: menuContent.id,
+    },
+    create: {
+      name: 'Categories',
+      icon: 'folder',
+      route: '/categories',
+      resource: 'categories',
+      order: 20,
+      isActive: true,
+      parentId: menuContent.id,
+    },
+  });
+
+  await prisma.menu.upsert({
+    where: { resource: 'tags' },
+    update: {
+      name: 'Tags',
+      icon: 'tag',
+      route: '/tags',
+      order: 30,
+      parentId: menuContent.id,
+    },
+    create: {
+      name: 'Tags',
+      icon: 'tag',
+      route: '/tags',
+      resource: 'tags',
+      order: 30,
+      isActive: true,
+      parentId: menuContent.id,
+    },
+  });
+
+  await prisma.menu.upsert({
+    where: { resource: 'comments' },
+    update: {
+      name: 'Comments',
+      icon: 'message-circle',
+      route: '/comments',
+      order: 40,
+      parentId: menuContent.id,
+    },
+    create: {
+      name: 'Comments',
+      icon: 'message-circle',
+      route: '/comments',
+      resource: 'comments',
+      order: 40,
+      isActive: true,
+      parentId: menuContent.id,
     },
   });
 
