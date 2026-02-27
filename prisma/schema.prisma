@@ -31,10 +31,6 @@ model User {
   refreshTokens RefreshToken[]
   activityLogs  ActivityLog[]
   comments      Comment[]
-  createdByUser User?          @relation("UserCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
-  updatedByUser User?          @relation("UserUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
-  usersCreated  User[]         @relation("UserCreatedBy")
-  usersUpdated  User[]         @relation("UserUpdatedBy")
 
   
   @@index([email])

@@ -43,7 +43,7 @@ const ROLE_REF_SELECT = {
 
 @Injectable()
 export class UserService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(dto: CreateUserDto, _requestingUser: any) {
     const existing = await this.prisma.user.findUnique({
@@ -145,7 +145,7 @@ export class UserService {
       where: { id },
       data: {
         ...dto,
-        updatedBy: `${requestingUser.firstName} ${requestingUser.lastName}`,
+        updatedBy: requestingUser ? `${requestingUser.firstName} ${requestingUser.lastName}` : null,
       },
       select: USER_SELECT,
     });
