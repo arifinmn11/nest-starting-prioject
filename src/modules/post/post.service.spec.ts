@@ -4,7 +4,8 @@ import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { QueryPostDto } from './dto/query-post.dto';
-import { NotFoundException } from '../../common/exceptions';
+import { ConfigService } from '@nestjs/config';
+import { NotFoundException, ConflictException } from '../../common/exceptions';
 
 const mockUser = { id: 'user-1', firstName: 'John', lastName: 'Doe' };
 
@@ -45,6 +46,10 @@ describe('PostService', () => {
       providers: [
         PostService,
         { provide: PrismaService, useValue: mockPrisma },
+        {
+          provide: ConfigService,
+          useValue: { get: jest.fn().mockReturnValue('http://localhost') },
+        },
       ],
     }).compile();
 

@@ -39,7 +39,7 @@ import {
   ApiPaginatedResponse,
   ApiSingleResponse,
   SingleApiResponseDto,
-} from '../../common/dto/pagination-response.dto';
+} from '../../common/dto/base-response.dto';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -68,7 +68,7 @@ function toPost(data: any): PostResponseDto {
 @UseInterceptors(ClassSerializerInterceptor)
 @ApiBearerAuth()
 export class PostController {
-  constructor(private readonly postService: PostService) {}
+  constructor(private readonly postService: PostService) { }
 
   // ── POST / ────────────────────────────────────────────────────────────────
   @Post()

@@ -24,13 +24,20 @@ const REPLIES_INCLUDE = {
   orderBy: { createdAt: 'asc' as const },
 };
 
+function getFullName(user: any): string | null {
+  if (!user) return null;
+  const name = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+  return name || user.email || null;
+}
+
 // ─── Service ───────────────────────────────────────────────────────────────────
 
 @Injectable()
 export class CommentService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
-  async create(dto: CreateCommentDto, userId?: string) {
+  async create(dto: CreateCommentDto, user?: any) {
+    const creatorName = getFullName(user);
     // Verify the post exists
     const post = await this.prisma.post.findFirst({
       where: { id: dto.postId, deletedAt: null },
@@ -45,7 +52,12 @@ export class CommentService {
     }
 
     return this.prisma.comment.create({
-      data: { ...dto, userId: userId ?? null },
+      data: {
+        ...dto,
+        userId: user?.id ?? null,
+        createdBy: creatorName,
+        updatedBy: creatorName,
+      },
       include: { user: USER_SELECT },
     });
   }
@@ -97,20 +109,22 @@ export class CommentService {
     return comment;
   }
 
-  async update(id: string, dto: UpdateCommentDto) {
+  async update(id: string, dto: UpdateCommentDto, user?: any) {
     await this.findOne(id);
+    const updaterName = getFullName(user);
     return this.prisma.comment.update({
       where: { id },
-      data: dto,
+      data: { ...dto, updatedBy: updaterName },
       include: { user: USER_SELECT },
     });
   }
 
-  async approve(id: string) {
+  async approve(id: string, user?: any) {
     const comment = await this.findOne(id);
+    const updaterName = getFullName(user);
     return this.prisma.comment.update({
       where: { id },
-      data: { isApproved: !comment.isApproved },
+      data: { isApproved: !comment.isApproved, updatedBy: updaterName },
       include: { user: USER_SELECT },
     });
   }

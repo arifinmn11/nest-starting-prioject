@@ -6,7 +6,7 @@ import { UpdateRoleDto } from './dto/update-role.dto';
 import { AssignPermissionsDto } from './dto/assign-permissions.dto';
 import {
   NotFoundException,
-  ConflictException,
+  ValidationException,
   BadRequestException,
 } from '../../common/exceptions';
 
@@ -55,6 +55,7 @@ const mockPrisma = {
     findFirst: jest.fn(),
     update: jest.fn(),
     count: jest.fn(),
+    findUnique: jest.fn(), // Added findUnique as per instruction
   },
   permission: {
     findMany: jest.fn(),
@@ -100,12 +101,12 @@ describe('RoleService', () => {
       expect(result.name).toBe('ADMIN');
     });
 
-    it('should throw ConflictException if role name already exists', async () => {
+    it('should throw ValidationException if role name already exists', async () => {
       mockPrisma.role.findFirst.mockResolvedValue(baseRole); // duplicate found
 
       await expect(
         service.create({ name: 'ADMIN', level: 800 }, mockUser),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ValidationException);
       expect(mockPrisma.role.create).not.toHaveBeenCalled();
     });
 
@@ -328,18 +329,17 @@ describe('RoleService', () => {
       );
     });
 
-    it('should throw ConflictException when new name already used by another role', async () => {
-      const otherRole = { ...baseRole, id: 'role-99', name: 'EDITOR' };
+    it('should throw ValidationException when new name already used by another role', async () => {
       mockPrisma.role.findFirst
-        .mockResolvedValueOnce(baseRole) // findOne success
-        .mockResolvedValueOnce(otherRole); // name conflict found
+        .mockResolvedValueOnce(baseRole) // Exists (findOne)
+        .mockResolvedValueOnce({ id: 'role-2', name: 'EDITOR' }); // Name conflict
 
       await expect(
         service.update('role-1', { name: 'EDITOR' }, mockUser),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ValidationException);
     });
 
-    it('should NOT throw ConflictException when name is unique', async () => {
+    it('should NOT throw ValidationException when name is unique', async () => {
       mockPrisma.role.findFirst
         .mockResolvedValueOnce(baseRole) // findOne success
         .mockResolvedValueOnce(null); // no conflict
@@ -354,6 +354,9 @@ describe('RoleService', () => {
         mockUser,
       );
 
+      expect(mockPrisma.role.findFirst).toHaveBeenCalledWith({
+        where: { name: 'MODERATOR', id: { not: 'role-1' }, deletedAt: null },
+      });
       expect(result.name).toBe('MODERATOR');
     });
 

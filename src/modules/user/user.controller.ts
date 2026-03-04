@@ -36,7 +36,7 @@ import {
   ApiPaginatedResponse,
   ApiSingleResponse,
   SingleApiResponseDto,
-} from '../../common/dto/pagination-response.dto';
+} from '../../common/dto/base-response.dto';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -66,7 +66,7 @@ function toUserRoles(userId: string, roles: any[]): UserRolesResponseDto {
 @UseInterceptors(ClassSerializerInterceptor)
 @ApiBearerAuth()
 export class UserController {
-  constructor(private readonly userService: UserService) {}
+  constructor(private readonly userService: UserService) { }
 
   // ── POST / ────────────────────────────────────────────────────────────────
   @Post()

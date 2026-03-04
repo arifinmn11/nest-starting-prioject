@@ -1,10 +1,8 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
 
-export class UpdateCommentDto {
-  @ApiPropertyOptional({ example: 'Updated content.' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(2000)
-  content?: string;
-}
+const UpdateCommentSchema = z.object({
+  content: z.string().max(2000).optional(),
+});
+
+export class UpdateCommentDto extends createZodDto(UpdateCommentSchema) { }

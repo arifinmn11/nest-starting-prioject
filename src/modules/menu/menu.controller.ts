@@ -17,16 +17,24 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiCreatedResponse,
-  ApiOkResponse,
 } from '@nestjs/swagger';
+import { plainToInstance } from 'class-transformer';
 import { MenuService } from './menu.service';
 import { CreateMenuDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
 import { MenuResponseDto } from './dto/menu-response.dto';
+import { ApiSingleResponse } from '../../common/dto/base-response.dto';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+
+// ─── Helper ────────────────────────────────────────────────────────────────────
+
+function toMenu(data: any): MenuResponseDto {
+  return plainToInstance(MenuResponseDto, data, {
+    excludeExtraneousValues: true,
+  });
+}
 
 @ApiTags('Menus')
 @Controller({ path: 'menus', version: '1' })
@@ -34,17 +42,14 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 @UseInterceptors(ClassSerializerInterceptor)
 @ApiBearerAuth()
 export class MenuController {
-  constructor(private readonly menuService: MenuService) {}
+  constructor(private readonly menuService: MenuService) { }
 
   // ── POST / ────────────────────────────────────────────────────────────────
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Permissions('menus:create')
   @ApiOperation({ summary: 'Create a new menu item' })
-  @ApiCreatedResponse({
-    description: 'Menu successfully created',
-    type: MenuResponseDto,
-  })
+  @ApiSingleResponse(MenuResponseDto, 'Menu successfully created')
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
@@ -59,7 +64,7 @@ export class MenuController {
     @Body() dto: CreateMenuDto,
     @CurrentUser() user: any,
   ): Promise<MenuResponseDto> {
-    return this.menuService.create(dto, user) as any;
+    return toMenu(await this.menuService.create(dto, user));
   }
 
   // ── GET / (tree) ──────────────────────────────────────────────────────────
@@ -70,35 +75,37 @@ export class MenuController {
     description:
       'Returns only root menus; each includes its children. Use for sidebar rendering.',
   })
-  @ApiOkResponse({ description: 'Menu tree', type: [MenuResponseDto] })
+  @ApiResponse({ status: 200, description: 'Menu tree' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
     description: 'Forbidden – insufficient permissions',
   })
-  async findAll(): Promise<MenuResponseDto[]> {
-    return this.menuService.findAll() as any;
+  async findAll(): Promise<{ data: MenuResponseDto[] }> {
+    const data = await this.menuService.findAll();
+    return { data: data.map(toMenu) };
   }
 
   // ── GET /flat ─────────────────────────────────────────────────────────────
   @Get('flat')
   @Permissions('menus:read')
   @ApiOperation({ summary: 'Get all menus as a flat list (no nesting)' })
-  @ApiOkResponse({ description: 'Flat menu list', type: [MenuResponseDto] })
+  @ApiResponse({ status: 200, description: 'Flat menu list' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
     description: 'Forbidden – insufficient permissions',
   })
-  async findAllFlat(): Promise<MenuResponseDto[]> {
-    return this.menuService.findAllFlat() as any;
+  async findAllFlat(): Promise<{ data: MenuResponseDto[] }> {
+    const data = await this.menuService.findAllFlat();
+    return { data: data.map(toMenu) };
   }
 
   // ── GET /:id ──────────────────────────────────────────────────────────────
   @Get(':id')
   @Permissions('menus:read')
   @ApiOperation({ summary: 'Get a menu item by ID' })
-  @ApiOkResponse({ description: 'Menu details', type: MenuResponseDto })
+  @ApiSingleResponse(MenuResponseDto, 'Menu details')
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
@@ -106,17 +113,14 @@ export class MenuController {
   })
   @ApiResponse({ status: 404, description: 'Menu not found' })
   async findOne(@Param('id') id: string): Promise<MenuResponseDto> {
-    return this.menuService.findOne(id) as any;
+    return toMenu(await this.menuService.findOne(id));
   }
 
   // ── PATCH /:id ────────────────────────────────────────────────────────────
   @Patch(':id')
   @Permissions('menus:update')
   @ApiOperation({ summary: 'Update a menu item' })
-  @ApiOkResponse({
-    description: 'Menu successfully updated',
-    type: MenuResponseDto,
-  })
+  @ApiSingleResponse(MenuResponseDto, 'Menu successfully updated')
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
@@ -129,7 +133,7 @@ export class MenuController {
     @Body() dto: UpdateMenuDto,
     @CurrentUser() user: any,
   ): Promise<MenuResponseDto> {
-    return this.menuService.update(id, dto, user) as any;
+    return toMenu(await this.menuService.update(id, dto, user));
   }
 
   // ── DELETE /:id ───────────────────────────────────────────────────────────

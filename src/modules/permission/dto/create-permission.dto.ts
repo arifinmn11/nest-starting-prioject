@@ -1,41 +1,11 @@
-import { IsString, IsNotEmpty, IsOptional, MaxLength } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
 
-export class CreatePermissionDto {
-  @ApiProperty({
-    example: 'users:create',
-    description: 'Unique permission name in format resource:action',
-  })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(100)
-  name: string;
+const CreatePermissionSchema = z.object({
+  name: z.string().min(1, 'Permission name is required').max(100),
+  resource: z.string().min(1, 'Resource is required').max(50),
+  action: z.string().min(1, 'Action is required').max(50),
+  description: z.string().max(255).optional(),
+});
 
-  @ApiProperty({
-    example: 'users',
-    description: 'Resource this permission applies to',
-  })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(50)
-  resource: string;
-
-  @ApiProperty({
-    example: 'create',
-    description: 'Action that can be performed (create, read, update, delete, etc.)',
-  })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(50)
-  action: string;
-
-  @ApiProperty({
-    example: 'Allows creating new users',
-    description: 'Optional description of what this permission allows',
-    required: false,
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  description?: string;
-}
+export class CreatePermissionDto extends createZodDto(CreatePermissionSchema) { }

@@ -3,7 +3,7 @@ import { UserService } from './user.service';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { AssignRolesDto } from './dto/assign-roles.dto';
-import { NotFoundException, ConflictException } from '../../common/exceptions';
+import { NotFoundException, ValidationException } from '../../common/exceptions';
 import * as PasswordUtil from '../../common/utils/password.util';
 
 const mockUser = {
@@ -92,15 +92,19 @@ describe('UserService', () => {
       expect((result as any).password).toBeUndefined();
     });
 
-    it('should throw ConflictException if email already exists', async () => {
+    it('should throw ValidationException if email already exists', async () => {
       mockPrisma.user.findUnique.mockResolvedValue(mockUser);
 
       await expect(
         service.create(
-          { email: 'jane@example.com', password: 'secret123' },
-          {},
+          {
+            email: 'jane@example.com',
+            password: 'password',
+            isActive: true,
+          },
+          mockUser,
         ),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ValidationException);
     });
   });
 

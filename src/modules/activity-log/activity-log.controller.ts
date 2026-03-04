@@ -21,7 +21,7 @@ import {
   PaginationMetaDto,
   ApiPaginatedResponse,
   ApiSingleResponse,
-} from '../../common/dto/pagination-response.dto';
+} from '../../common/dto/base-response.dto';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 
@@ -41,7 +41,7 @@ function toLog(data: any): ActivityLogResponseDto {
 @UseInterceptors(ClassSerializerInterceptor)
 @ApiBearerAuth()
 export class ActivityLogController {
-  constructor(private readonly activityLogService: ActivityLogService) {}
+  constructor(private readonly activityLogService: ActivityLogService) { }
 
   // ── GET / ─────────────────────────────────────────────────────────────────
   @Get()

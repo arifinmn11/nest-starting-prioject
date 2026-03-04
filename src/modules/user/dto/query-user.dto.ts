@@ -1,41 +1,16 @@
-import { IsOptional, IsString, IsBoolean, IsEnum } from 'class-validator';
-import { Type } from 'class-transformer';
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { BaseQueryDto, SortOrder } from '../../../common/dto/base-query.dto';
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
 
-export class QueryUserDto extends BaseQueryDto {
-  @ApiPropertyOptional({
-    example: 'john',
-    description: 'Search in email, first name, or last name',
-  })
-  @IsOptional()
-  @IsString()
-  search?: string;
+const BaseQuerySchema = z.object({
+  page: z.coerce.number().min(1).optional().default(1),
+  limit: z.coerce.number().min(1).max(100).optional().default(10),
+  sortBy: z.string().optional(),
+  sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
+});
 
-  @ApiPropertyOptional({
-    example: true,
-    description: 'Filter by active status',
-  })
-  @IsOptional()
-  @Type(() => Boolean)
-  @IsBoolean()
-  isActive?: boolean;
+const QueryUserSchema = BaseQuerySchema.extend({
+  search: z.string().optional(),
+  isActive: z.union([z.boolean(), z.string().transform(val => val === 'true')]).optional(),
+});
 
-  @ApiPropertyOptional({
-    enum: ['email', 'firstName', 'lastName', 'createdAt', 'updatedAt'],
-    example: 'createdAt',
-    description: 'Field to sort by',
-  })
-  @IsOptional()
-  @IsString()
-  declare sortBy?: string;
-
-  @ApiPropertyOptional({
-    enum: SortOrder,
-    example: SortOrder.DESC,
-    description: 'Sort order: asc or desc',
-  })
-  @IsOptional()
-  @IsEnum(SortOrder)
-  declare sortOrder?: SortOrder;
-}
+export class QueryUserDto extends createZodDto(QueryUserSchema) { }

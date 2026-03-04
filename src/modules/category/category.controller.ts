@@ -18,17 +18,20 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiCreatedResponse,
-  ApiOkResponse,
 } from '@nestjs/swagger';
+import { plainToInstance } from 'class-transformer';
 import { CategoryService } from './category.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { QueryCategoryDto } from './dto/query-category.dto';
 import { CategoryResponseDto } from './dto/category-response.dto';
-import { ApiPaginatedResponse } from '../../common/dto/pagination-response.dto';
+import {
+  ApiPaginatedResponse,
+  ApiSingleResponse,
+} from '../../common/dto/base-response.dto';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
 @ApiTags('Categories')
 @Controller({ path: 'categories', version: '1' })
@@ -36,19 +39,19 @@ import { Permissions } from '../../common/decorators/permissions.decorator';
 @UseInterceptors(ClassSerializerInterceptor)
 @ApiBearerAuth()
 export class CategoryController {
-  constructor(private readonly categoryService: CategoryService) {}
+  constructor(private readonly categoryService: CategoryService) { }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Permissions('categories:create')
   @ApiOperation({ summary: 'Create a new category' })
-  @ApiCreatedResponse({
-    type: CategoryResponseDto,
-    description: 'Category created',
-  })
+  @ApiSingleResponse(CategoryResponseDto, 'Category created')
   @ApiResponse({ status: 409, description: 'Name or slug already exists' })
-  async create(@Body() dto: CreateCategoryDto): Promise<CategoryResponseDto> {
-    return this.categoryService.create(dto) as any;
+  async create(
+    @Body() dto: CreateCategoryDto,
+    @CurrentUser() user: any,
+  ): Promise<CategoryResponseDto> {
+    return plainToInstance(CategoryResponseDto, await this.categoryService.create(dto, user), { excludeExtraneousValues: true });
   }
 
   @Get()
@@ -56,27 +59,32 @@ export class CategoryController {
   @ApiOperation({ summary: 'Get all categories' })
   @ApiPaginatedResponse(CategoryResponseDto, 'Paginated category list')
   async findAll(@Query() query: QueryCategoryDto) {
-    return this.categoryService.findAll(query);
+    const result = await this.categoryService.findAll(query);
+    return {
+      data: result.data.map(item => plainToInstance(CategoryResponseDto, item, { excludeExtraneousValues: true })),
+      meta: result.meta,
+    };
   }
 
   @Get(':id')
   @Permissions('categories:read')
   @ApiOperation({ summary: 'Get a category by ID' })
-  @ApiOkResponse({ type: CategoryResponseDto })
+  @ApiSingleResponse(CategoryResponseDto)
   @ApiResponse({ status: 404, description: 'Category not found' })
   async findOne(@Param('id') id: string): Promise<CategoryResponseDto> {
-    return this.categoryService.findOne(id) as any;
+    return plainToInstance(CategoryResponseDto, await this.categoryService.findOne(id), { excludeExtraneousValues: true });
   }
 
   @Patch(':id')
   @Permissions('categories:update')
   @ApiOperation({ summary: 'Update a category' })
-  @ApiOkResponse({ type: CategoryResponseDto })
+  @ApiSingleResponse(CategoryResponseDto)
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateCategoryDto,
+    @CurrentUser() user: any,
   ): Promise<CategoryResponseDto> {
-    return this.categoryService.update(id, dto) as any;
+    return plainToInstance(CategoryResponseDto, await this.categoryService.update(id, dto, user), { excludeExtraneousValues: true });
   }
 
   @Delete(':id')

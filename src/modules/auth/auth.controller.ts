@@ -35,7 +35,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 @ApiTags('Authentication')
 @Controller({ path: 'auth', version: '1' })
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService) { }
 
   @Public()
   @Post('register')
@@ -68,7 +68,9 @@ export class AuthController {
   })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
   async login(@Body() dto: LoginDto): Promise<AuthTokenResponseDto> {
+    console.log(dto);
     const result = await this.authService.login(dto);
+    console.log(result);
     return {
       user: plainToInstance(AuthUserResponseDto, result.user, {
         excludeExtraneousValues: true,

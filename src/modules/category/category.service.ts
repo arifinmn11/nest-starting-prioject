@@ -3,7 +3,7 @@ import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { QueryCategoryDto } from './dto/query-category.dto';
-import { ConflictException, NotFoundException } from '../../common/exceptions';
+import { ConflictException, NotFoundException, ValidationException } from '../../common/exceptions';
 import { PaginationUtil } from '../../common/utils/pagination.util';
 
 // ─── Helper ────────────────────────────────────────────────────────────────────
@@ -16,24 +16,33 @@ function toSlug(text: string): string {
     .replace(/\s+/g, '-');
 }
 
+function getFullName(user: any): string | null {
+  if (!user) return null;
+  const name = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+  return name || user.email || null;
+}
+
 // ─── Service ───────────────────────────────────────────────────────────────────
 
 @Injectable()
 export class CategoryService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
-  async create(dto: CreateCategoryDto) {
+  async create(dto: CreateCategoryDto, user?: any) {
     const slug = dto.slug ? toSlug(dto.slug) : toSlug(dto.name);
+    const creatorName = getFullName(user);
 
     const existing = await this.prisma.category.findFirst({
       where: { OR: [{ name: dto.name }, { slug }], deletedAt: null },
     });
     if (existing) {
-      throw new ConflictException('Category name or slug already exists');
+      throw new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+        errors: [{ field: 'name', message: 'Category name or slug already exists', code: 'VALIDATION_ERROR' }]
+      });
     }
 
     return this.prisma.category.create({
-      data: { ...dto, slug },
+      data: { ...dto, slug, createdBy: creatorName, updatedBy: creatorName },
     });
   }
 
@@ -72,8 +81,9 @@ export class CategoryService {
     return category;
   }
 
-  async update(id: string, dto: UpdateCategoryDto) {
+  async update(id: string, dto: UpdateCategoryDto, user?: any) {
     await this.findOne(id);
+    const updaterName = getFullName(user);
 
     const slug = dto.slug
       ? toSlug(dto.slug)
@@ -92,13 +102,16 @@ export class CategoryService {
           deletedAt: null,
         },
       });
-      if (conflict)
-        throw new ConflictException('Category name or slug already exists');
+      if (conflict) {
+        throw new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+          errors: [{ field: 'name', message: 'Category name or slug already exists', code: 'VALIDATION_ERROR' }]
+        });
+      }
     }
 
     return this.prisma.category.update({
       where: { id },
-      data: { ...dto, ...(slug ? { slug } : {}) },
+      data: { ...dto, ...(slug ? { slug } : {}), updatedBy: updaterName },
     });
   }
 

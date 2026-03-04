@@ -1,55 +1,17 @@
-import {
-  IsOptional,
-  IsString,
-  IsBoolean,
-  IsUUID,
-  IsEnum,
-} from 'class-validator';
-import { Type } from 'class-transformer';
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { BaseQueryDto, SortOrder } from '../../../common/dto/base-query.dto';
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
 
-export class QueryPostDto extends BaseQueryDto {
-  @ApiPropertyOptional({
-    example: 'NestJS',
-    description: 'Search in title or content',
-  })
-  @IsOptional()
-  @IsString()
-  search?: string;
+const BaseQuerySchema = z.object({
+  page: z.coerce.number().min(1).optional().default(1),
+  limit: z.coerce.number().min(1).max(100).optional().default(10),
+  sortBy: z.string().optional(),
+  sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
+});
 
-  @ApiPropertyOptional({
-    example: true,
-    description: 'Filter by published status',
-  })
-  @IsOptional()
-  @Type(() => Boolean)
-  @IsBoolean()
-  published?: boolean;
+const QueryPostSchema = BaseQuerySchema.extend({
+  search: z.string().optional(),
+  published: z.union([z.boolean(), z.string().transform(val => val === 'true')]).optional(),
+  authorId: z.string().uuid('Invalid author ID format').optional(),
+});
 
-  @ApiPropertyOptional({
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    description: 'Filter by author ID',
-  })
-  @IsOptional()
-  @IsUUID()
-  authorId?: string;
-
-  @ApiPropertyOptional({
-    enum: ['title', 'createdAt', 'updatedAt', 'published'],
-    example: 'createdAt',
-    description: 'Field to sort by',
-  })
-  @IsOptional()
-  @IsString()
-  declare sortBy?: string;
-
-  @ApiPropertyOptional({
-    enum: SortOrder,
-    example: SortOrder.DESC,
-    description: 'Sort order: asc or desc',
-  })
-  @IsOptional()
-  @IsEnum(SortOrder)
-  declare sortOrder?: SortOrder;
-}
+export class QueryPostDto extends createZodDto(QueryPostSchema) { }

@@ -32,14 +32,28 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Validation
+  // Zod Validation Formatting
+  const { ZodValidationPipe } = require('nestjs-zod');
   app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: false, // Allow audit fields (createdBy, updatedBy) from AuditInterceptor
-      transform: true,
-      transformOptions: {
-        enableImplicitConversion: true,
+    new ZodValidationPipe({
+      createValidationException: (error: any) => {
+        // error here is typically a ZodError
+        const { ValidationException } = require('./common/exceptions/base.exception');
+        if (error.errors) {
+          const mappedErrors = error.errors.map((err: any) => ({
+            field: err.path.join('.'),
+            message: err.message,
+            code: 'VALIDATION_ERROR'
+          }));
+
+          return new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+            errors: mappedErrors,
+          });
+        }
+
+        return new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+          errors: [{ field: 'unknown', message: error.message, code: 'VALIDATION_ERROR' }]
+        });
       },
     }),
   );

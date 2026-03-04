@@ -1,19 +1,9 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsOptional, MaxLength } from 'class-validator';
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
 
-export class CreateTagDto {
-  @ApiProperty({ example: 'NestJS', description: 'Tag name' })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(80)
-  name: string;
+const CreateTagSchema = z.object({
+  name: z.string().min(1, 'Tag name is required').max(80),
+  slug: z.string().max(80).optional(),
+});
 
-  @ApiPropertyOptional({
-    example: 'nestjs',
-    description: 'URL-friendly slug (auto-generated from name if omitted)',
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(80)
-  slug?: string;
-}
+export class CreateTagDto extends createZodDto(CreateTagSchema) { }

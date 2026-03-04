@@ -18,17 +18,20 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiCreatedResponse,
-  ApiOkResponse,
 } from '@nestjs/swagger';
+import { plainToInstance } from 'class-transformer';
 import { TagService } from './tag.service';
 import { CreateTagDto } from './dto/create-tag.dto';
 import { UpdateTagDto } from './dto/update-tag.dto';
 import { QueryTagDto } from './dto/query-tag.dto';
 import { TagResponseDto } from './dto/tag-response.dto';
-import { ApiPaginatedResponse } from '../../common/dto/pagination-response.dto';
+import {
+  ApiPaginatedResponse,
+  ApiSingleResponse,
+} from '../../common/dto/base-response.dto';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
 @ApiTags('Tags')
 @Controller({ path: 'tags', version: '1' })
@@ -36,16 +39,19 @@ import { Permissions } from '../../common/decorators/permissions.decorator';
 @UseInterceptors(ClassSerializerInterceptor)
 @ApiBearerAuth()
 export class TagController {
-  constructor(private readonly tagService: TagService) {}
+  constructor(private readonly tagService: TagService) { }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Permissions('tags:create')
   @ApiOperation({ summary: 'Create a new tag' })
-  @ApiCreatedResponse({ type: TagResponseDto, description: 'Tag created' })
+  @ApiSingleResponse(TagResponseDto, 'Tag created')
   @ApiResponse({ status: 409, description: 'Tag name or slug already exists' })
-  async create(@Body() dto: CreateTagDto): Promise<TagResponseDto> {
-    return this.tagService.create(dto) as any;
+  async create(
+    @Body() dto: CreateTagDto,
+    @CurrentUser() user: any,
+  ): Promise<TagResponseDto> {
+    return plainToInstance(TagResponseDto, await this.tagService.create(dto, user), { excludeExtraneousValues: true });
   }
 
   @Get()
@@ -53,26 +59,32 @@ export class TagController {
   @ApiOperation({ summary: 'Get all tags' })
   @ApiPaginatedResponse(TagResponseDto, 'Paginated tag list')
   async findAll(@Query() query: QueryTagDto) {
-    return this.tagService.findAll(query);
+    const result = await this.tagService.findAll(query);
+
+    return {
+      data: result.data.map(item => plainToInstance(TagResponseDto, item, { excludeExtraneousValues: true })),
+      meta: result.meta,
+    };
   }
 
   @Get(':id')
   @Permissions('tags:read')
   @ApiOperation({ summary: 'Get a tag by ID' })
-  @ApiOkResponse({ type: TagResponseDto })
+  @ApiSingleResponse(TagResponseDto)
   async findOne(@Param('id') id: string): Promise<TagResponseDto> {
-    return this.tagService.findOne(id) as any;
+    return plainToInstance(TagResponseDto, await this.tagService.findOne(id), { excludeExtraneousValues: true });
   }
 
   @Patch(':id')
   @Permissions('tags:update')
   @ApiOperation({ summary: 'Update a tag' })
-  @ApiOkResponse({ type: TagResponseDto })
+  @ApiSingleResponse(TagResponseDto)
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateTagDto,
+    @CurrentUser() user: any,
   ): Promise<TagResponseDto> {
-    return this.tagService.update(id, dto) as any;
+    return plainToInstance(TagResponseDto, await this.tagService.update(id, dto, user), { excludeExtraneousValues: true });
   }
 
   @Delete(':id')

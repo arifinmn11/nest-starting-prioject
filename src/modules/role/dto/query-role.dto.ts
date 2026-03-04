@@ -1,50 +1,17 @@
-import { IsOptional, IsString, IsInt, IsEnum } from 'class-validator';
-import { Type } from 'class-transformer';
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { BaseQueryDto, SortOrder } from '../../../common/dto/base-query.dto';
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
 
-export class QueryRoleDto extends BaseQueryDto {
-  @ApiPropertyOptional({
-    example: 'ADMIN',
-    description: 'Search in role name or description',
-  })
-  @IsOptional()
-  @IsString()
-  search?: string;
+const BaseQuerySchema = z.object({
+  page: z.coerce.number().min(1).optional().default(1),
+  limit: z.coerce.number().min(1).max(100).optional().default(10),
+  sortBy: z.string().optional(),
+  sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
+});
 
-  @ApiPropertyOptional({
-    example: 800,
-    description: 'Filter by minimum level',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  minLevel?: number;
+const QueryRoleSchema = BaseQuerySchema.extend({
+  search: z.string().optional(),
+  minLevel: z.coerce.number().int().optional(),
+  maxLevel: z.coerce.number().int().optional(),
+});
 
-  @ApiPropertyOptional({
-    example: 1000,
-    description: 'Filter by maximum level',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  maxLevel?: number;
-
-  @ApiPropertyOptional({
-    enum: ['name', 'level', 'createdAt', 'updatedAt'],
-    example: 'level',
-    description: 'Field to sort by',
-  })
-  @IsOptional()
-  @IsString()
-  declare sortBy?: string;
-
-  @ApiPropertyOptional({
-    enum: SortOrder,
-    example: SortOrder.DESC,
-    description: 'Sort order: asc or desc',
-  })
-  @IsOptional()
-  @IsEnum(SortOrder)
-  declare sortOrder?: SortOrder;
-}
+export class QueryRoleDto extends createZodDto(QueryRoleSchema) { }

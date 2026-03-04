@@ -8,6 +8,7 @@ import {
   ConflictException,
   NotFoundException,
   BadRequestException,
+  ValidationException,
 } from '../../common/exceptions';
 import { PaginationUtil } from '../../common/utils/pagination.util';
 
@@ -34,7 +35,7 @@ function getFullName(user: { firstName?: string; lastName?: string }): string {
 
 @Injectable()
 export class RoleService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(dto: CreateRoleDto, user: any) {
     const existing = await this.prisma.role.findFirst({
@@ -42,7 +43,9 @@ export class RoleService {
     });
 
     if (existing) {
-      throw new ConflictException('Role with this name already exists');
+      throw new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+        errors: [{ field: 'name', message: 'Role with this name already exists', code: 'VALIDATION_ERROR' }]
+      });
     }
 
     if (dto.parentRoleId) {
@@ -87,11 +90,11 @@ export class RoleService {
       ];
     }
 
-    // if (minLevel !== undefined || maxLevel !== undefined) {
-    //   where.level = {};
-    //   if (minLevel !== undefined) where.level.gte = minLevel;
-    //   if (maxLevel !== undefined) where.level.lte = maxLevel;
-    // }
+    if (minLevel !== undefined || maxLevel !== undefined) {
+      where.level = {};
+      if (minLevel !== undefined) where.level.gte = minLevel;
+      if (maxLevel !== undefined) where.level.lte = maxLevel;
+    }
 
     const [data, total] = await Promise.all([
       this.prisma.role.findMany({
@@ -128,7 +131,9 @@ export class RoleService {
         where: { id: { not: id }, name: dto.name, deletedAt: null },
       });
       if (conflict) {
-        throw new ConflictException('Role with this name already exists');
+        throw new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+          errors: [{ field: 'name', message: 'Role with this name already exists', code: 'VALIDATION_ERROR' }]
+        });
       }
     }
 

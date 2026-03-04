@@ -4,7 +4,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { QueryUserDto } from './dto/query-user.dto';
 import { AssignRolesDto } from './dto/assign-roles.dto';
-import { ConflictException, NotFoundException } from '../../common/exceptions';
+import { ConflictException, NotFoundException, ValidationException } from '../../common/exceptions';
 import { PaginationUtil } from '../../common/utils/pagination.util';
 import { PasswordUtil } from '../../common/utils/password.util';
 
@@ -51,7 +51,9 @@ export class UserService {
     });
 
     if (existing) {
-      throw new ConflictException('User with this email already exists');
+      throw new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+        errors: [{ field: 'email', message: 'User with this email already exists', code: 'VALIDATION_ERROR' }]
+      });
     }
 
     const fullName = `${dto.firstName} ${dto.lastName}`;
@@ -137,7 +139,9 @@ export class UserService {
         where: { id: { not: id }, email: dto.email },
       });
       if (conflict) {
-        throw new ConflictException('User with this email already exists');
+        throw new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+          errors: [{ field: 'email', message: 'User with this email already exists', code: 'VALIDATION_ERROR' }]
+        });
       }
     }
 

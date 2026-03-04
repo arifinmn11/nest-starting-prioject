@@ -14,15 +14,15 @@ export class PostAuthorResponseDto {
 }
 
 export class PostCategoryDto {
-  @ApiProperty() id: string;
-  @ApiProperty() name: string;
-  @ApiProperty() slug: string;
+  @Expose() @ApiProperty() id: string;
+  @Expose() @ApiProperty() name: string;
+  @Expose() @ApiProperty() slug: string;
 }
 
 export class PostTagDto {
-  @ApiProperty() id: string;
-  @ApiProperty() name: string;
-  @ApiProperty() slug: string;
+  @Expose() @ApiProperty() id: string;
+  @Expose() @ApiProperty() name: string;
+  @Expose() @ApiProperty() slug: string;
 }
 
 // ─── Main Response ─────────────────────────────────────────────────────────────

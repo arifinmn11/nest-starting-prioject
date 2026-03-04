@@ -1,8 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PermissionService } from './permission.service';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { Permission } from '@prisma/client';
 import { CreatePermissionDto } from './dto/create-permission.dto';
-import { NotFoundException, ConflictException } from '../../common/exceptions';
+import { NotFoundException, ValidationException } from '../../common/exceptions';
 
 const mockUser = { id: 'user-1', firstName: 'Admin', lastName: 'User' };
 
@@ -67,7 +68,7 @@ describe('PermissionService', () => {
       expect(result.id).toBe('perm-1');
     });
 
-    it('should throw ConflictException if permission already exists', async () => {
+    it('should throw ValidationException if permission already exists', async () => {
       mockPrisma.permission.findFirst.mockResolvedValue(mockPermission);
 
       await expect(
@@ -75,7 +76,7 @@ describe('PermissionService', () => {
           { name: 'posts:create', resource: 'posts', action: 'create' },
           mockUser,
         ),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ValidationException);
     });
   });
 

@@ -1,32 +1,10 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsString,
-  IsNotEmpty,
-  IsOptional,
-  IsUUID,
-  MaxLength,
-} from 'class-validator';
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
 
-export class CreateCommentDto {
-  @ApiProperty({
-    example: '123e4567-...',
-    description: 'Post ID to comment on',
-  })
-  @IsUUID()
-  postId: string;
+const CreateCommentSchema = z.object({
+  postId: z.string().uuid('Invalid post ID format'),
+  content: z.string().min(1, 'Content is required').max(2000),
+  parentId: z.string().uuid('Invalid parent ID format').optional(),
+});
 
-  @ApiProperty({ example: 'Great article!', description: 'Comment content' })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(2000)
-  content: string;
-
-  @ApiPropertyOptional({
-    example: null,
-    description: 'Parent comment ID for threaded replies',
-    nullable: true,
-  })
-  @IsOptional()
-  @IsUUID()
-  parentId?: string;
-}
+export class CreateCommentDto extends createZodDto(CreateCommentSchema) { }

@@ -3,7 +3,7 @@ import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CreateTagDto } from './dto/create-tag.dto';
 import { UpdateTagDto } from './dto/update-tag.dto';
 import { QueryTagDto } from './dto/query-tag.dto';
-import { ConflictException, NotFoundException } from '../../common/exceptions';
+import { ConflictException, NotFoundException, ValidationException } from '../../common/exceptions';
 import { PaginationUtil } from '../../common/utils/pagination.util';
 
 // ─── Helper ────────────────────────────────────────────────────────────────────
@@ -16,22 +16,34 @@ function toSlug(text: string): string {
     .replace(/\s+/g, '-');
 }
 
+function getFullName(user: any): string | null {
+  if (!user) return null;
+  const name = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+  return name || user.email || null;
+}
+
 // ─── Service ───────────────────────────────────────────────────────────────────
 
 @Injectable()
 export class TagService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
-  async create(dto: CreateTagDto) {
+  async create(dto: CreateTagDto, user?: any) {
     const slug = dto.slug ? toSlug(dto.slug) : toSlug(dto.name);
+    const creatorName = getFullName(user);
 
     const existing = await this.prisma.tag.findFirst({
       where: { OR: [{ name: dto.name }, { slug }] },
     });
-    if (existing)
-      throw new ConflictException('Tag name or slug already exists');
+    if (existing) {
+      throw new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+        errors: [{ field: 'name', message: 'Tag name or slug already exists', code: 'VALIDATION_ERROR' }]
+      });
+    }
 
-    return this.prisma.tag.create({ data: { ...dto, slug } });
+    return this.prisma.tag.create({
+      data: { ...dto, slug, createdBy: creatorName, updatedBy: creatorName },
+    });
   }
 
   async findAll(query: QueryTagDto) {
@@ -66,8 +78,9 @@ export class TagService {
     return tag;
   }
 
-  async update(id: string, dto: UpdateTagDto) {
+  async update(id: string, dto: UpdateTagDto, user?: any) {
     await this.findOne(id);
+    const updaterName = getFullName(user);
     const slug = dto.slug
       ? toSlug(dto.slug)
       : dto.name
@@ -84,13 +97,16 @@ export class TagService {
           id: { not: id },
         },
       });
-      if (conflict)
-        throw new ConflictException('Tag name or slug already exists');
+      if (conflict) {
+        throw new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+          errors: [{ field: 'name', message: 'Tag name or slug already exists', code: 'VALIDATION_ERROR' }]
+        });
+      }
     }
 
     return this.prisma.tag.update({
       where: { id },
-      data: { ...dto, ...(slug ? { slug } : {}) },
+      data: { ...dto, ...(slug ? { slug } : {}), updatedBy: updaterName },
     });
   }
 

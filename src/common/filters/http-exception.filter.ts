@@ -21,40 +21,42 @@ export class HttpExceptionFilter implements ExceptionFilter {
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let errorResponse: any = {
       success: false,
-      errorCode: 'INTERNAL_ERROR',
       message: 'Internal server error',
+      code: 'INTERNAL_ERROR',
+      data: null,
       timestamp: new Date().toISOString(),
-      path: request.url,
     };
 
     if (exception instanceof BaseException) {
       // Custom base exceptions
       status = exception.statusCode;
-      errorResponse = {
-        success: false,
-        errorCode: exception.errorCode,
-        message: exception.message,
-        metadata: exception.metadata,
-        timestamp: new Date().toISOString(),
-        path: request.url,
-      };
+      errorResponse.code = exception.errorCode;
+      errorResponse.message = exception.message;
+      if (exception.metadata?.errors) {
+        errorResponse.errors = exception.metadata.errors;
+      }
     } else if (exception instanceof HttpException) {
       // NestJS HTTP exceptions
       status = exception.getStatus();
       const exceptionResponse: any = exception.getResponse();
 
-      errorResponse = {
-        success: false,
-        errorCode: this.getErrorCode(status),
-        message: exceptionResponse.message || exceptionResponse,
-        errors: exceptionResponse.errors || exceptionResponse.message,
-        timestamp: new Date().toISOString(),
-        path: request.url,
-      };
+      errorResponse.code = this.getErrorCode(status);
+
+      let msg = exceptionResponse?.message || exceptionResponse;
+      if (Array.isArray(msg)) {
+        msg = msg.join(', ');
+      }
+      errorResponse.message = msg;
+
+      if (exceptionResponse?.errors) {
+        errorResponse.errors = exceptionResponse.errors;
+      }
     } else if (exception instanceof Error) {
       // Generic errors
       errorResponse.message = exception.message;
-      errorResponse.stack = process.env.NODE_ENV === 'development' ? exception.stack : undefined;
+      if (process.env.NODE_ENV === 'development') {
+        errorResponse.stack = exception.stack;
+      }
     }
 
     // Log error

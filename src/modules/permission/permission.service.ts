@@ -3,7 +3,7 @@ import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CreatePermissionDto } from './dto/create-permission.dto';
 import { UpdatePermissionDto } from './dto/update-permission.dto';
 import { QueryPermissionDto } from './dto/query-permission.dto';
-import { ConflictException, NotFoundException } from '../../common/exceptions';
+import { ConflictException, NotFoundException, ValidationException } from '../../common/exceptions';
 import { PaginationUtil } from '../../common/utils/pagination.util';
 
 // ─── Helper ────────────────────────────────────────────────────────────────────
@@ -16,7 +16,7 @@ function getFullName(user: { firstName?: string; lastName?: string }): string {
 
 @Injectable()
 export class PermissionService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(dto: CreatePermissionDto, user: any) {
     const existing = await this.prisma.permission.findFirst({
@@ -30,7 +30,9 @@ export class PermissionService {
     });
 
     if (existing) {
-      throw new ConflictException('Permission already exists');
+      throw new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+        errors: [{ field: 'name', message: 'Permission already exists', code: 'VALIDATION_ERROR' }]
+      });
     }
 
     const name = getFullName(user);
@@ -107,9 +109,9 @@ export class PermissionService {
       });
 
       if (existing) {
-        throw new ConflictException(
-          'Permission with these values already exists',
-        );
+        throw new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+          errors: [{ field: 'name', message: 'Permission with these values already exists', code: 'VALIDATION_ERROR' }]
+        });
       }
     }
 

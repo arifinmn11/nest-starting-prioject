@@ -1,4 +1,4 @@
-import { PartialType } from '@nestjs/swagger';
+import { createZodDto } from 'nestjs-zod';
 import { CreateMenuDto } from './create-menu.dto';
 
-export class UpdateMenuDto extends PartialType(CreateMenuDto) {}
+export class UpdateMenuDto extends createZodDto(CreateMenuDto.schema.partial()) { }

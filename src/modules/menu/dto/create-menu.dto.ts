@@ -1,70 +1,14 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsString,
-  IsOptional,
-  IsBoolean,
-  IsInt,
-  IsUUID,
-  Min,
-  MaxLength,
-} from 'class-validator';
-import { Type } from 'class-transformer';
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
 
-export class CreateMenuDto {
-  @ApiProperty({ example: 'Posts', description: 'Human-readable menu label' })
-  @IsString()
-  @MaxLength(100)
-  name: string;
+const CreateMenuSchema = z.object({
+  name: z.string().min(1, 'Menu name is required').max(100),
+  resource: z.string().min(1, 'Resource is required').max(100),
+  route: z.string().min(1, 'Route is required').max(200),
+  icon: z.string().max(50).optional().default('circle'),
+  order: z.coerce.number().int().min(0).optional().default(0),
+  isActive: z.boolean().optional().default(true),
+  parentId: z.string().uuid('Invalid parent ID format').nullable().optional(),
+});
 
-  @ApiProperty({
-    example: 'posts',
-    description: 'Resource key — must match a Permission.resource value',
-  })
-  @IsString()
-  @MaxLength(100)
-  resource: string;
-
-  @ApiProperty({ example: '/posts', description: 'Frontend route path' })
-  @IsString()
-  @MaxLength(200)
-  route: string;
-
-  @ApiPropertyOptional({
-    example: 'file-text',
-    description: 'Lucide icon name',
-    default: 'circle',
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(50)
-  icon?: string;
-
-  @ApiPropertyOptional({
-    example: 0,
-    description: 'Sort order within the same parent level',
-    default: 0,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  order?: number;
-
-  @ApiPropertyOptional({
-    example: true,
-    description: 'Whether the menu is active/visible',
-    default: true,
-  })
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
-
-  @ApiPropertyOptional({
-    example: null,
-    description: 'Parent menu ID for nested menus',
-    nullable: true,
-  })
-  @IsOptional()
-  @IsUUID()
-  parentId?: string | null;
-}
+export class CreateMenuDto extends createZodDto(CreateMenuSchema) { }

@@ -1,18 +1,9 @@
-import { IsEmail, IsString } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
 
-export class LoginDto {
-  @ApiProperty({
-    example: 'user@example.com',
-    description: 'User email address',
-  })
-  @IsEmail()
-  email: string;
+const LoginSchema = z.object({
+  email: z.string().email('Invalid email format'),
+  password: z.string().min(1, 'Password is required'),
+});
 
-  @ApiProperty({
-    example: 'Password123!',
-    description: 'User password',
-  })
-  @IsString()
-  password: string;
-}
+export class LoginDto extends createZodDto(LoginSchema) { }

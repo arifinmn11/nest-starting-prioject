@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CreateMenuDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
-import { ConflictException, NotFoundException } from '../../common/exceptions';
+import { ConflictException, NotFoundException, ValidationException } from '../../common/exceptions';
 
 // ─── Reusable Prisma fragment ──────────────────────────────────────────────────
 
@@ -36,7 +36,7 @@ function getFullName(user: { firstName?: string; lastName?: string }): string {
 
 @Injectable()
 export class MenuService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(dto: CreateMenuDto, user: any) {
     const existing = await this.prisma.menu.findUnique({
@@ -44,9 +44,9 @@ export class MenuService {
     });
 
     if (existing) {
-      throw new ConflictException(
-        `Menu for resource "${dto.resource}" already exists`,
-      );
+      throw new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+        errors: [{ field: 'resource', message: 'Resource identifier already exists', code: 'VALIDATION_ERROR' }]
+      });
     }
 
     if (dto.parentId) {
@@ -103,15 +103,17 @@ export class MenuService {
         where: { resource: dto.resource, id: { not: id } },
       });
       if (conflict) {
-        throw new ConflictException(
-          `Menu for resource "${dto.resource}" already exists`,
-        );
+        throw new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+          errors: [{ field: 'resource', message: 'Resource identifier already exists', code: 'VALIDATION_ERROR' }]
+        });
       }
     }
 
     if (dto.parentId) {
-      if (dto.parentId === id) {
-        throw new ConflictException('Menu cannot be its own parent');
+      if (id === dto.parentId) {
+        throw new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+          errors: [{ field: 'parentId', message: 'Menu cannot be its own parent', code: 'VALIDATION_ERROR' }]
+        });
       }
       await this.validateParent(dto.parentId);
     }
@@ -145,9 +147,9 @@ export class MenuService {
     // Enforce max depth of 3 levels (L1 > L2 > L3)
     const depth = await this.getDepth(parentId);
     if (depth >= 3) {
-      throw new ConflictException(
-        'Menu hierarchy cannot exceed 3 levels (e.g. Master > Setting > Users)',
-      );
+      throw new ValidationException('Validation failed', 'VALIDATION_ERROR', {
+        errors: [{ field: 'parentId', message: 'Menu depth cannot exceed 3 levels', code: 'VALIDATION_ERROR' }]
+      });
     }
   }
 

@@ -1,23 +1,16 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID, IsBoolean } from 'class-validator';
-import { Type } from 'class-transformer';
-import { BaseQueryDto } from '../../../common/dto/base-query.dto';
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
 
-export class QueryCommentDto extends BaseQueryDto {
-  @ApiPropertyOptional({
-    example: '123e4567-...',
-    description: 'Filter by post ID',
-  })
-  @IsOptional()
-  @IsUUID()
-  postId?: string;
+const BaseQuerySchema = z.object({
+  page: z.coerce.number().min(1).optional().default(1),
+  limit: z.coerce.number().min(1).max(100).optional().default(10),
+  sortBy: z.string().optional(),
+  sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
+});
 
-  @ApiPropertyOptional({
-    example: true,
-    description: 'Filter by approval status',
-  })
-  @IsOptional()
-  @Type(() => Boolean)
-  @IsBoolean()
-  isApproved?: boolean;
-}
+const QueryCommentSchema = BaseQuerySchema.extend({
+  postId: z.string().uuid('Invalid post ID format').optional(),
+  isApproved: z.union([z.boolean(), z.string().transform(val => val === 'true')]).optional(),
+});
+
+export class QueryCommentDto extends createZodDto(QueryCommentSchema) { }
